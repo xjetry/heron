@@ -1,9 +1,10 @@
 import { Code, ConnectError } from "@connectrpc/connect";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 import { PublicService } from "../gen/heron/v1/public_pb";
 import { renderWithService } from "../test/harness";
 import { PublicLayout } from "./Layout";
+import { PublicOverview } from "./Overview";
 import { DEFAULT_TITLE } from "./site";
 import heron from "../assets/heron.svg";
 import { POLL_MS } from "../lib/poll";
@@ -66,4 +67,27 @@ it("面板路径为空时页头没有登录入口", async () => {
     [{ path: "/", Component: PublicLayout }], "/");
   await screen.findByRole("link", { name: "我的机房" });
   expect(screen.queryByRole("link", { name: "登录" })).not.toBeInTheDocument();
+});
+
+it("总览的顶栏有搜索框：输入写进地址的 ?q=，/ 键聚焦；节点页不出搜索框", async () => {
+  const { router } = renderWithService(PublicService, { getSite: async () => ({}) },
+    [{ path: "/", Component: PublicLayout, children: [{ index: true, element: null }, { path: "nodes/:id", element: null }] }], "/");
+  const box = await screen.findByRole("searchbox", { name: "搜索节点" });
+  fireEvent.change(box, { target: { value: "db" } });
+  await waitFor(() => expect(router.state.location.search).toBe("?q=db"));
+  fireEvent.change(box, { target: { value: "" } });
+  await waitFor(() => expect(router.state.location.search).toBe(""));
+  box.blur();
+  fireEvent.keyDown(window, { key: "/" });
+  expect(box).toHaveFocus();
+  await act(async () => router.navigate("/nodes/1"));
+  expect(screen.queryByRole("searchbox", { name: "搜索节点" })).toBeNull();
+});
+
+it("快照请求失败时实时指示改写为正在重试", async () => {
+  renderWithService(PublicService, {
+    getSite: async () => ({}),
+    getSnapshot: async () => { throw new ConnectError("unavailable", Code.Unavailable); },
+  }, [{ path: "/", Component: PublicLayout, children: [{ index: true, Component: PublicOverview }] }], "/");
+  expect(await screen.findByText("更新失败 · 正在重试")).toHaveAttribute("data-state", "failing");
 });

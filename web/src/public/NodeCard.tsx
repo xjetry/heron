@@ -1,149 +1,108 @@
 import { Link } from "react-router";
-import { AddressFamilies, addressFamilies } from "../components/AddressFamilies";
-import { Bar, Missing, usage } from "../components/Bar";
+import { AddressFamilies } from "../components/AddressFamilies";
+import { usage } from "../components/Bar";
 import { CountryBadge } from "../components/CountryBadge";
-import { CountryFlag, useFlagEmoji } from "../components/CountryFlag";
-import { Expiry } from "../components/Expiry";
+import { Glyph } from "../components/Glyph";
 import { OsIcon } from "../components/OsIcon";
-import { StatusBadge } from "../components/StatusBadge";
 import type { PublicNode } from "../gen/heron/v1/public_pb";
-import { priceText } from "../lib/billing";
-import { ago, bytes, duration, percent } from "../lib/format";
-import { nodeStatus } from "../lib/status";
-import { trafficBreakdownText, trafficDetail, trafficText } from "../lib/traffic";
+import { priceText, remainingText } from "../lib/billing";
+import { bytes, percent } from "../lib/format";
+import { expiryLevel, nodeStatus, STATUS_LABEL } from "../lib/status";
+import { offlineFor, quotaPct, reasons, spanText } from "./attention";
+import { AreaChart, Meter, Ring } from "./charts";
 import { hasHostFacts } from "./facts";
+import { HISTORY_WINDOW_S, padSeries, type Rates } from "./rateHistory";
 
-export function NodeCard({ node }: { node: PublicNode; now: number }) {
+// 一台节点一张卡：标题行（状态点、名称、地区码、运行时长或状态）、系统行、三只用量仪表与网络速率图、页脚（流量配额、到期、费用）。
+// 只有在线节点画读数：离线节点保留的是最后一次读数，画出来会被当成现值；离线、从未上报、维护中、已出租在读数的位置写一句说明。
+// 名称是去节点页的链接，CSS 把它的点击区扩到整张卡；可访问名称仍只是节点名，卡内读数照常朗读。grouped 时外层已按地区分组，
+// 不再重复地区码。
+export function NodeCard({ node, now, rates, grouped }: { node: PublicNode; now: number; rates: readonly Rates[] | undefined; grouped: boolean }) {
   const status = nodeStatus(node);
+  const live = status === "online";
   const m = node.metrics;
   const f = node.facts;
-  // 国家 / 地区：访客的浏览器能渲染该旗帜时名称前放 emoji（CountryFlag），否则保留名称后的文字徽章。
-  const flag = useFlagEmoji(node.country);
-  // 系统行：os 不再出文字，只剩一个图标（OsIcon），文字是 虚拟化 · 架构；没有主机信息时整段不画，
-  // 只画双栈标记（与节点页、详情面板同一判定 hasHostFacts）；连双栈标记都没有时整行不画。
-  const system = [f?.virtualization, f?.arch].filter(Boolean).join(" · ");
-  const host = hasHostFacts(f);
-  const families = addressFamilies(f?.network);
-  const price = priceText(node.billing);
-  const b = node.billing;
+  const level = reasons(node, now)[0]?.level;
+  const system = hasHostFacts(f) ? [f.os, f.virtualization, f.arch].filter(Boolean).join(" · ") : "";
   return (
-    <article className="node-card" aria-label={node.name} data-status={status}>
-      <header className="node-card-head">
-        {flag !== "" && <CountryFlag code={node.country} />}
-        <h2><Link to={`/nodes/${node.id}`} title={node.name}>{node.name}</Link></h2>
-        {flag === "" && node.country && <CountryBadge code={node.country} />}
-        <StatusBadge status={status} />
-      </header>
-      {node.publicRemark && <p className="node-remark">{node.publicRemark}</p>}
-      {/* 双栈标记放在系统信息行尾而不是标题行：卡片约 260px 宽，标题行再放两个标记会把短名称也截断。 */}
-      {(host || families.length > 0) && (
-        <p className="node-card-meta muted">
-          {host && <><OsIcon os={f.os} />{system !== "" && <> {system}</>}</>}
-          {host && families.length > 0 && " "}
-          <AddressFamilies network={f?.network} />
-        </p>
-      )}
-      <div className="node-meters">
-        <Meter label="CPU" value={m?.cpuPct} detail={f?.cpuCores ? `${f.cpuCores} 核` : undefined} />
-        <Capacity label="内存" used={m?.memUsed} total={m?.memTotal} />
-        {/* 磁盘条是最满盘使用率（hub 写入的 diskMaxUsedPct），不画根盘：独立数据盘写满时根盘可能还空着。
-            不附用量 / 总量：根盘的字节不是这根条的分子分母，写在一起会让人以为 90% 指的是根盘。 */}
-        <Meter label="磁盘" value={m?.diskMaxUsedPct} />
+    <article className="node-card" aria-label={node.name} data-status={status} data-level={level} data-part="node-card">
+      <div className="node-card-id">
+        <div className="node-card-head">
+          <span className="status-dot" data-status={status} aria-hidden="true" />
+          <h3 className="node-name"><Link to={`/nodes/${node.id}`} title={node.name}>{node.name}</Link></h3>
+          {!grouped && <CountryBadge code={node.country} />}
+          {live
+            ? m?.uptimeS !== undefined && <span className="node-card-end">已运行 {spanText(Number(m.uptimeS))}</span>
+            : <span className="node-card-end node-state" data-status={status}>{status === "offline" ? `离线 ${spanText(offlineFor(node, now))}` : STATUS_LABEL[status]}</span>}
+        </div>
+        {(system !== "" || f?.network) && (
+          <div className="node-card-meta">
+            {system !== "" && <span className="node-system">{hasHostFacts(f) && <OsIcon os={f.os} />}{system}</span>}
+            <AddressFamilies network={f?.network} />
+          </div>
+        )}
+        {node.publicRemark && <p className="node-remark">{node.publicRemark}</p>}
       </div>
-      <p className="node-network num" role="group" aria-label="网络速率">
-        ↓ {m?.netRxBps !== undefined ? `${bytes(m.netRxBps)}/s` : <Missing />} ↑ {m?.netTxBps !== undefined ? `${bytes(m.netTxBps)}/s` : <Missing />}
-      </p>
-      <dl className="node-card-foot">
-        <dt>本周期</dt>
-        <dd title={node.traffic ? trafficBreakdownText(node.traffic) : undefined}>{node.traffic ? <><span className="num">{trafficText(node.traffic)}</span><span className="muted">{trafficDetail(node.traffic)}</span></> : "–"}</dd>
-        {/* total_rx / total_tx 是 Traffic 里不带 optional 的计数，0 就是没有流量而不是没取到；
-            只有整个 traffic 缺失才是没有数据，此时不出这一行，而不是写成 ↓ 0 B ↑ 0 B。 */}
-        {node.traffic && <>
-          <dt>累计流量</dt>
-          <dd><span className="num">↓ {bytes(node.traffic.totalRx)} ↑ {bytes(node.traffic.totalTx)}</span></dd>
-        </>}
-        <dt>费用</dt>
-        <dd><span className="num">{price || "–"}</span></dd>
-        <dt>到期</dt>
-        <dd>{b?.expiresOn ? <Expiry billing={b} rented={node.rented} /> : "–"}</dd>
-        <dt>运行时长</dt>
-        <dd><span className="num">{m?.uptimeS !== undefined ? duration(m.uptimeS) : "–"}</span></dd>
-      </dl>
+      {live ? (
+        <>
+          <div className="gauges">
+            <Gauge label="CPU" value={m?.cpuPct} detail={f?.cpuCores ? `${f.cpuCores} 核` : undefined} />
+            <Gauge label="内存" value={usage(m?.memUsed, m?.memTotal)?.pct} detail={m?.memTotal ? bytes(m.memTotal) : undefined} />
+            <Gauge label="磁盘" value={m?.diskMaxUsedPct} />
+          </div>
+          <div className="node-net">
+            <div className="node-net-head">
+              <span data-dir="down"><Glyph name="arrow-down" size={14} />{m?.netRxBps !== undefined ? `${bytes(m.netRxBps)}/s` : "–"}</span>
+              <span data-dir="up"><Glyph name="arrow-up" size={14} />{m?.netTxBps !== undefined ? `${bytes(m.netTxBps)}/s` : "–"}</span>
+              <span className="node-net-window">{spanText(HISTORY_WINDOW_S)}</span>
+            </div>
+            <AreaChart down={padSeries((rates ?? []).map((r) => r.rx))} height={36} />
+          </div>
+        </>
+      ) : (
+        <p className="node-note" data-status={status}>{status === "never" ? "安装后尚未上报" : status === "offline" ? "没有实时数据" : STATUS_LABEL[status]}</p>
+      )}
+      <Footer node={node} />
     </article>
   );
 }
 
-// 无读数与 0 是两个事实：缺失不画条，画一条虚线轨。
-// 百分比文字与条长都取自同一个 value，两者不会各说各的；detail 是绝对量，另起一行放在条下：
-// 多列网格里卡片可窄到 240px（.cards 的列宽下限），"1023 GiB / 1024 GiB (100%)" 与条同排时会把条挤没。
-function Meter({ label, value, detail }: { label: string; value?: number; detail?: string }) {
+function Gauge({ label, value, detail }: { label: string; value: number | undefined; detail?: string }) {
   return (
-    <div className="node-meter">
-      <span className="muted">{label}</span>
-      {value !== undefined ? <Bar thin value={value} label={`${label} ${detail ? `${detail} (${percent(value)})` : percent(value)}`} /> : <span className="meter-missing" aria-hidden="true" />}
-      <span className="num">{value !== undefined ? percent(value) : <Missing />}</span>
-      {detail && <span className="node-meter-detail num muted">{detail}</span>}
+    <div className="gauge" role="img" aria-label={`${label} ${value === undefined ? "无读数" : percent(value)}${detail ? `，${detail}` : ""}`}>
+      <Ring value={value} />
+      <span className="gauge-label">{label}</span>
+      {detail && <span className="gauge-detail">{detail}</span>}
     </div>
   );
 }
 
-// 使用率与无读数的判定取自 usage，与状态墙、节点页、列表及管理端同一个函数。
-function Capacity({ label, used, total }: { label: string; used?: bigint; total?: bigint }) {
-  const u = usage(used, total);
-  if (!u) return <Meter label={label} />;
-  return <Meter label={label} value={u.pct} detail={`${bytes(u.used)} / ${bytes(u.total)}`} />;
-}
-
-// 卡片网格 + 网格下方两张紧凑表：离线与从未上报一张（名称、地区、状态、最后上报），已出租一张（名称、地区、到期）——
-// 租出去的机器不会有上报，状态与最后上报对它没有意义，到期是它仍关心的事；并进离线那张表会让它看起来像故障。
-// 传入的 nodes 已按调用方的排序；紧凑表保持同一顺序。
-// 紧凑表默认展开：open 与状态墙的地区分组一样只是初始值，React 只在这个 prop 变化时写 DOM，
-// 轮询带来的重渲染不会把访客收起的分组再展开。
-export function CardGrid({ nodes, now }: { nodes: readonly PublicNode[]; now: number }) {
-  // 卡片只属于在线与维护中。已出租由 nodeStatus 排在二者之前，即使 online 仍为真也进已出租表，不在这里再判一次 rented。
-  const live = nodes.filter((n) => { const s = nodeStatus(n); return s === "online" || s === "maintenance"; });
-  const rented = nodes.filter((n) => nodeStatus(n) === "rented");
-  const rest = nodes.filter((n) => !live.includes(n) && !rented.includes(n));
+// 页脚：有配额时是配额条与「已用 / 配额」，没有配额时是本周期实际收发量；到期写剩余天数（已出租不上色）；有价格时写费用。
+function Footer({ node }: { node: PublicNode }) {
+  const t = node.traffic;
+  const q = quotaPct(node);
+  const qLevel = q === undefined ? undefined : q >= 100 ? "critical" : q >= 90 ? "attention" : undefined;
+  const b = node.billing;
+  const price = priceText(b);
+  const expiry = expiryLevel(b?.daysLeft, node.rented);
   return (
-    <>
-      <div className="cards">
-        {live.map((n) => <NodeCard key={String(n.id)} node={n} now={now} />)}
-      </div>
-      {rest.length > 0 && (
-        <details className="folded-nodes" open>
-          <summary>离线与从未上报 · {rest.length}</summary>
-          <table className="compact-table">
-            <thead><tr><th>名称</th><th>地区</th><th>状态</th><th>最后上报</th></tr></thead>
-            <tbody>
-              {rest.map((n) => (
-                <tr key={String(n.id)}>
-                  <td><Link to={`/nodes/${n.id}`}>{n.name}</Link></td>
-                  <td>{n.country && <CountryBadge code={n.country} />}</td>
-                  <td><StatusBadge status={nodeStatus(n)} /></td>
-                  <td className="num">{n.lastSeenAt !== undefined ? ago(n.lastSeenAt, now) : "–"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </details>
+    <div className="node-card-foot">
+      {t && q !== undefined ? (
+        <span className="quota" title="本周期流量配额">
+          <Glyph name="arrow-down-up" size={14} /><Meter value={q} level={qLevel} />
+          <span data-level={qLevel}>{bytes(t.quotaUsedBytes)} / {bytes(t.quotaBytes)}</span>
+        </span>
+      ) : t ? (
+        <span title="本周期流量"><Glyph name="arrow-down-up" size={14} />{bytes(t.periodRx + t.periodTx)}<span className="faint">本周期</span></span>
+      ) : null}
+      {b?.expiresOn ? (
+        <span data-level={expiry === "neutral" ? undefined : expiry} title={`到期 ${b.expiresOn}`}>
+          <Glyph name="calendar-clock" size={14} />{b.daysLeft !== undefined ? remainingText(b.daysLeft) : b.expiresOn}
+        </span>
+      ) : (
+        <span><Glyph name="calendar-clock" size={14} />无到期日</span>
       )}
-      {rented.length > 0 && (
-        <details className="folded-nodes" open>
-          <summary>已出租 · {rented.length}</summary>
-          <table className="compact-table">
-            <thead><tr><th>名称</th><th>地区</th><th>到期</th></tr></thead>
-            <tbody>
-              {rented.map((n) => (
-                <tr key={String(n.id)}>
-                  <td><Link to={`/nodes/${n.id}`}>{n.name}</Link></td>
-                  <td>{n.country && <CountryBadge code={n.country} />}</td>
-                  <td>{n.billing?.expiresOn ? <Expiry billing={n.billing} rented={n.rented} /> : "–"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </details>
-      )}
-    </>
+      {price && <span title="费用"><Glyph name="wallet" size={14} />{price}</span>}
+    </div>
   );
 }

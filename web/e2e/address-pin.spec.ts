@@ -51,8 +51,8 @@ test("手填出口地址：编辑、列表与公开标记、清空恢复探测",
 
   const publicPage = await page.context().newPage();
   await publicPage.goto("/");
-  await publicPage.getByRole("group", { name: "视图" }).getByRole("button", { name: "列表" }).click();
-  const publicRow = publicPage.getByRole("region", { name: "节点列表" }).getByRole("row", { name, exact: true });
+  // 双栈标记画在卡片的系统行（列表视图只写名称与地区码）。
+  const publicRow = publicPage.getByRole("article", { name, exact: true });
   await expect(publicRow.getByRole("group", { name: "公网出口" })).toHaveText("IPv4");
   await expect(publicPage.getByText("8.8.8.8")).toHaveCount(0);
 

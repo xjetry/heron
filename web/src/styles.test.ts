@@ -41,9 +41,9 @@ it("已出租徽章与状态点映射到 --status-rented", () => {
   expect(css).toMatch(/\.status-badge\.is-rented, \.status-dot\[data-status="rented"\] \{ --status: var\(--status-rented\); \}/);
 });
 
-it("公开汇总条的已出租分段取 --status-rented", () => {
+it("公开总览的状态环图与图例的已出租取 --status-rented", () => {
   const publicCss = readFileSync(new URL("./public/public.css", import.meta.url), "utf8");
-  expect(publicCss).toMatch(/\.segments > \[data-status="rented"\] \{ background: var\(--status-rented\); \}/);
+  expect(publicCss).toMatch(/:is\(\.donut-seg, \.swatch\)\[data-status="rented"\] \{ --status: var\(--status-rented\); \}/);
 });
 
 it("字体栈以内嵌的 Inter / JetBrains Mono 开头，样式表本身不声明或引用远程字体", () => {
