@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "kind": "app",
+  "platform": "web",
+  "medium": "ui",
+  "lint": {
+    "disable": [],
+    "ignore": []
+  },
+  "system": {
+    "source": "web/src/styles.css (production tokens, same names)",
+    "copiedOn": "2026-12-02",
+    "files": [
+      "app.css"
+    ]
+  }
+}
