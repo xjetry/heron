@@ -81,7 +81,7 @@
           "web/e2e/region-filter.spec.ts"
         ]
       },
-      "status": "approved"
+      "status": "implemented"
     }
   ]
 }
