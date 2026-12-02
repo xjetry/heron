@@ -78,19 +78,21 @@ for (const [path, service] of [["/admin/", "AdminService"], ["/", "PublicService
     await page.clock.runFor(30_000);
     await page.clock.runFor(2000);
     await expect.poll(() => calls).toBe(3);
+    // 管理端显示错误横幅（错误原文）；公开总览保留已有数据，只在上方说明数据停在多久以前（不写错误原文）。
+    const banner = service === "AdminService" ? page.getByRole("alert") : page.locator('[data-part="stale-banner"]');
     await page.clock.runFor(29_999);
-    await expect(page.getByRole("alert")).toHaveCount(0);
+    await expect(banner).toHaveCount(0);
     await page.clock.runFor(1);
     // 最终错误的订阅通知由 TanStack 排入下一轮任务；不是额外的网络等待预算。
     await page.clock.runFor(1);
-    await expect(page.getByRole("alert")).toContainText(READ_DEADLINE_MESSAGE);
+    await expect(banner).toContainText(service === "AdminService" ? READ_DEADLINE_MESSAGE : "暂时无法更新");
     hanging = false;
     const recovered = page.waitForResponse((response) => response.url().includes(rpcPath(snapshot)) && response.ok());
     // 最终失败之后由轮询定时器发起下一次请求，走满一个周期一定越过一次。
     await page.clock.runFor(POLL_MS);
     await recovered;
     await page.clock.runFor(1);
-    await expect(page.getByRole("alert")).toHaveCount(0);
+    await expect(banner).toHaveCount(0);
     expect(calls).toBe(4);
     await page.unroute(pattern);
   });

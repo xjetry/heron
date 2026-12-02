@@ -66,9 +66,17 @@ function Ready({ snap, history, staleFor }: { snap: PublicSnapshot; history: Rat
   const [modes, chooseMode] = useFacetModes(PUBLIC_FACET_MODE_KEYS);
   const all = snap.nodes;
   const now = Number(snap.now);
+  // 过期说明在空状态下同样出现：没有节点也可能是旧数据，访客要知道它不是最新的。
+  const staleBanner = staleFor !== undefined && (
+    <div className="stale-banner" role="status" data-part="stale-banner">
+      <Glyph name="triangle-alert" />
+      <span>暂时无法更新，显示的是 <b>{spanText(staleFor)}前</b> 的数据。正在重试。</span>
+    </div>
+  );
   if (all.length === 0) {
     return (
       <section className="public-overview">
+        {staleBanner}
         <div className="empty-state"><Glyph name="server" size={40} /><h1>没有公开的节点。</h1></div>
       </section>
     );
@@ -91,12 +99,7 @@ function Ready({ snap, history, staleFor }: { snap: PublicSnapshot; history: Rat
   const filtered = effective.search !== "" || effective.regions.length > 0 || effective.tags.length > 0 || effective.status !== "all";
   return (
     <section className="public-overview" aria-label="节点总览">
-      {staleFor !== undefined && (
-        <div className="stale-banner" role="status" data-part="stale-banner">
-          <Glyph name="triangle-alert" />
-          <span>暂时无法更新，显示的是 <b>{spanText(staleFor)}前</b> 的数据。正在重试。</span>
-        </div>
-      )}
+      {staleBanner}
       <h1 className="sr-only">节点总览</h1>
       <OverviewBand nodes={all} now={now} history={history} onStatus={(status: StatusFilter) => onFilters({ ...effective, status })} />
       <div data-part="cards">

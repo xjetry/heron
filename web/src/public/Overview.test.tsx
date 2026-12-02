@@ -215,3 +215,14 @@ it("按 POLL_MS 轮询快照", async () => {
   await act(async () => vi.advanceTimersByTimeAsync(POLL_MS + 100));
   await waitFor(() => expect(getSnapshot.mock.calls.length).toBeGreaterThan(before));
 });
+
+it("没有公开节点时请求失败，空状态上方同样说明数据不是最新的", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  let fail = false;
+  render(async () => { if (fail) throw new ConnectError("unavailable", Code.Unavailable); return { ...snapshot, nodes: [], tags: [] }; });
+  await screen.findByText("没有公开的节点。");
+  fail = true;
+  await act(async () => vi.advanceTimersByTimeAsync(POLL_MS + 100));
+  expect(await screen.findByText(/暂时无法更新/)).toBeInTheDocument();
+  expect(screen.getByText("没有公开的节点。")).toBeInTheDocument();
+});
