@@ -18,7 +18,7 @@ async function setPublicEnabled(page: Page, enabled: boolean) {
   must(await rpc(page, AdminService.method.updateSettings, { settings: { publicEnabled: enabled } }));
 }
 
-test("公开总览：状态墙、详情、卡片、列表视图、手机布局与数据边界", async ({ page }, testInfo) => {
+test("公开总览：总览带、筛选、分地区卡片、列表视图、过期提示、手机布局与数据边界", async ({ page }, testInfo) => {
   await setPublicEnabled(page, true);
   const now = Math.floor(Date.now() / 1000);
   const minute = now - now % 60;
@@ -39,7 +39,7 @@ test("公开总览：状态墙、详情、卡片、列表视图、手机布局�
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto("/");
 
-  // 顶栏只有标题、实时说明、GitHub 仓库、明暗切换、登录；没有导航。
+  // 顶栏：标题、实时指示、搜索、明暗切换、GitHub 仓库、登录；没有导航。
   const header = page.locator("header.public-header");
   await expect(header.getByRole("link")).toHaveCount(3);
   await expect(header.getByRole("link").nth(0)).toHaveText("Heron · 基础设施");
@@ -50,159 +50,64 @@ test("公开总览：状态墙、详情、卡片、列表视图、手机布局�
   await expect(page.getByRole("navigation")).toHaveCount(0);
   await expect(page.locator("footer.site-footer")).toHaveCount(0);
 
-  // 汇总与分组：维护中不算在线；组按在线数降序，未知最后。
-  await expect(page.getByText("2 / 5 在线")).toBeVisible();
-  // 搜索框：空时显示「输入 / 搜索」提示；/ 与 ⌘K / Ctrl+K 聚焦，输入后提示消失。
+  // 总览带统计全部节点：维护中不算在线；离线提示写最久的离线时长，另计其余需处理的台数。
+  const band = page.locator('[data-part="overview"]');
+  await expect(band.getByRole("img", { name: "2 台在线，共 5 台" })).toBeVisible();
+  await expect(band.getByRole("button", { name: "1 台离线，最久 2 小时" })).toBeVisible();
+  await expect(band.getByText("tokyo-home", { exact: true })).toBeVisible();
+  await expect(band.getByRole("button", { name: "另有 3 台需处理" })).toBeVisible();
+
+  // 默认按地区分组：同在线数、同总数时按代码排，未知最后；组内需处理在前，离线最后。
+  await expect(page.locator(".region-head")).toHaveText(["HK香港1 在线 · 共 2", "JP日本1 在线 · 共 21 台离线", "未知0 在线 · 共 1"]);
+  const articles = page.getByRole("article");
+  await expect(articles).toHaveCount(5);
+  expect(await articles.evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")))).toEqual([nodes[3].name, "hk-edge", "tokyo-core", "tokyo-home", "等待首次接入"]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1440);
+  await page.screenshot({ path: testInfo.outputPath("cards-dark.png"), fullPage: true });
+
+  // 搜索：/ 与 ⌘K / Ctrl+K 聚焦；输入写进地址，卡片不再分组。
   const searchBox = page.getByRole("searchbox", { name: "搜索节点" });
-  const searchHint = page.locator(".search-field .search-hint");
-  await expect(searchHint).toHaveText("输入 / 搜索名称、标签、备注");
   await page.keyboard.press("/");
   await expect(searchBox).toBeFocused();
   await page.keyboard.type("tokyo");
-  await expect(searchHint).toHaveCount(0);
+  await expect(page).toHaveURL(/\?q=tokyo$/);
+  await expect(articles).toHaveCount(2);
+  await expect(page.locator(".region-head")).toHaveCount(0);
   await searchBox.fill("");
   await searchBox.blur();
   await page.keyboard.press("ControlOrMeta+k");
   await expect(searchBox).toBeFocused();
   await searchBox.blur();
-  // 没选过时默认卡片；切到状态墙后记在浏览器里，刷新沿用。
-  const views = page.getByRole("group", { name: "视图" });
-  await expect(views.getByRole("button", { name: "卡片" })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("article")).toHaveCount(3);
-  await views.getByRole("button", { name: "状态墙" }).click();
-  await page.reload();
-  await expect(views.getByRole("button", { name: "状态墙" })).toHaveAttribute("aria-pressed", "true");
-  // 日本与香港都是 1 / 2：同在线数、同总数时按代码排，HK 在 JP 前。
-  await expect(page.locator(".wall-group > summary")).toHaveText(["香港 · 1 / 2 在线", "日本 · 1 / 2 在线", "未知 · 0 / 1 在线"]);
-  await expect(page.locator(".tile[data-status='offline']").getByText("离线 · 2 小时前")).toBeVisible();
-  // 分组切到标签：节点进它的每个标签组，同计数按 hub 的标签顺序，无标签最后；再切回地区。
-  // 分组是自绘下拉：触发按钮写当前值，点开是自绘列表，不弹系统菜单。
-  const grouping = page.getByRole("button", { name: /^分组 / });
-  await expect(grouping).toHaveAccessibleName("分组 地区");
-  await grouping.click();
-  await page.getByRole("listbox", { name: "分组" }).getByRole("option", { name: "标签", exact: true }).click();
-  await expect(page.getByRole("listbox")).toHaveCount(0);
-  await expect(page.locator(".wall-group > summary")).toHaveText(["家宽 · 1 / 2 在线", "机房 · 1 / 2 在线", "无标签 · 0 / 1 在线"]);
-  // 分组选择记在浏览器里，刷新沿用。
-  await page.reload();
-  await expect(grouping).toHaveAccessibleName("分组 标签");
-  await expect(page.locator(".wall-group > summary")).toHaveText(["家宽 · 1 / 2 在线", "机房 · 1 / 2 在线", "无标签 · 0 / 1 在线"]);
-  // 键盘：下键打开并聚焦当前项，上键移动，Enter 选中、收起并把焦点还给触发按钮。
-  await grouping.press("ArrowDown");
-  await expect(page.getByRole("option", { name: "标签", exact: true })).toBeFocused();
-  await page.keyboard.press("ArrowUp");
-  await expect(page.getByRole("option", { name: "地区", exact: true })).toBeFocused();
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("listbox")).toHaveCount(0);
-  await expect(grouping).toBeFocused();
-  await expect(grouping).toHaveAccessibleName("分组 地区");
-  await expect(page.locator(".wall-group > summary")).toHaveText(["香港 · 1 / 2 在线", "日本 · 1 / 2 在线", "未知 · 0 / 1 在线"]);
-  // Tab 收起列表，焦点落到下拉之后的控件，与原生 select 一致。
-  await grouping.press("ArrowDown");
-  await expect(page.getByRole("option", { name: "地区", exact: true })).toBeFocused();
-  await page.keyboard.press("Tab");
-  await expect(page.getByRole("listbox")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /^着色依据 / })).toBeFocused();
 
-  // 详情面板默认选中第一个节点；点另一个方块只切换，不导航。
-  const panel = page.getByRole("complementary", { name: "节点详情" });
-  await expect(panel.getByRole("heading", { name: "hk-edge" })).toBeVisible();
-  await page.getByRole("link", { name: "tokyo-core", exact: true }).click();
-  await expect(panel.getByRole("heading", { name: "tokyo-core" })).toBeVisible();
-  await expect(panel.getByRole("group", { name: "公网出口" })).toHaveText("IPv4IPv6");
-  await expect(panel.getByRole("img", { name: "最近 1 小时网络速率", exact: true })).toBeVisible();
-  await page.getByRole("link", { name: "hk-edge" }).click();
-  await expect(page).toHaveURL(/\/$/);
-  await expect(panel.getByRole("heading", { name: "hk-edge" })).toBeVisible();
-  await expect(panel.getByText("维护中 · 最近上报 刚刚")).toBeVisible();
-  await expect(panel.getByRole("img", { name: "最近 1 小时网络速率：无读数", exact: true })).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1440);
-  await page.screenshot({ path: testInfo.outputPath("wall-dark.png"), fullPage: true });
-
-  // 筛选：地区入口（默认单选，点一个只看它，再点回到全部）+ 节点状态。离线是在线与已出租以外的全部：维护中的 hk-edge 虽仍在
-  // 上报，也计入离线，所以不加筛选时是 5 = 2 + 3；快照里没有已出租节点，不出已出租那一档。三档计数跟随地区筛选，不跟随状态筛选本身。
+  // 状态档与地区胶囊：计数跟随其余筛选；点总览带的离线提示等于选离线档。
   const statuses = page.getByRole("group", { name: "节点状态" });
-  const status = (name: "全部" | "在线" | "离线") => statuses.getByRole("button", { name: new RegExp(`^${name} \\d+$`) });
-  await expect(statuses.getByRole("button")).toHaveText(["全部 5", "在线 2", "离线 3"]);
-  const regionFacet = page.getByRole("button", { name: /^地区 / });
-  const japan = page.getByRole("group", { name: "地区" }).getByRole("button", { name: /^日本 \d+$/ });
-  await regionFacet.click();
-  await japan.click();
-  await expect(regionFacet).toHaveAccessibleName("地区 日本");
-  await expect(page.locator(".summary-count")).toHaveText("1 / 2 在线");
-  await expect(statuses.getByRole("button")).toHaveText(["全部 2", "在线 1", "离线 1"]);
-  await status("在线").click();
-  await expect(page.locator(".tile")).toHaveCount(1);
-  await expect(page.locator(".tile-name")).toHaveText(["tokyo-core"]);
-  await status("离线").click();
-  await expect(page.locator(".tile-name")).toHaveText(["tokyo-home"]);
-  await expect(statuses.getByRole("button")).toHaveText(["全部 2", "在线 1", "离线 1"]);
-  await japan.click();
-  await expect(regionFacet).toHaveAccessibleName("地区 全部");
-  await expect(page.locator(".tile")).toHaveCount(3);
+  const status = (name: "全部" | "需处理" | "离线") => statuses.getByRole("button", { name: new RegExp(`^${name} \\d+$`) });
+  await expect(statuses.getByRole("button")).toHaveText(["全部5", "需处理4", "离线1"]);
+  const regionGroup = page.getByRole("group", { name: "地区" });
+  expect(await regionGroup.getByRole("button").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")))).toEqual(["全部地区 5", "香港 2", "日本 2，1 离线", "未知 1"]);
+  await regionGroup.getByRole("button", { name: /^日本 / }).click();
+  await expect(articles).toHaveCount(2);
+  await expect(statuses.getByRole("button")).toHaveText(["全部2", "需处理2", "离线1"]);
+  await band.getByRole("button", { name: "1 台离线，最久 2 小时" }).click();
+  await expect(status("离线")).toHaveAttribute("aria-pressed", "true");
+  await expect(articles).toHaveCount(1);
+  await expect(articles.first().locator(".node-note")).toHaveText("没有实时数据");
   await status("全部").click();
-  await regionFacet.click();
+  await regionGroup.getByRole("button", { name: /^全部地区 / }).click();
+  await expect(articles).toHaveCount(5);
 
-  // 卡片视图：只有在线与维护中出卡片，离线折叠；卡片有费用与到期。
-  await views.getByRole("button", { name: "卡片" }).click();
-  await expect(page.getByRole("article")).toHaveCount(3);
-  // 排序同样是自绘下拉，列表里当前项打勾。
-  const sorting = page.getByRole("button", { name: /^排序 / });
-  await sorting.click();
-  await expect(page.getByRole("listbox", { name: "排序" }).getByRole("option")).toHaveText(["默认", "到期", "CPU", "流量"]);
-  await expect(page.getByRole("option", { name: "默认" })).toHaveAttribute("aria-selected", "true");
-  await page.screenshot({ path: testInfo.outputPath("cards-sort-open.png") });
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("listbox")).toHaveCount(0);
+  // 卡片：三只仪表（CPU 带核心数，内存带总量，磁盘是最满盘使用率），双栈标记只画可用的族；页脚写费用与到期。
   const card = page.getByRole("article", { name: "tokyo-core" });
+  await expect(card.getByRole("img", { name: "CPU 72%，4 核" })).toBeVisible();
+  await expect(card.getByRole("img", { name: "内存 75%，4.0 GiB" })).toBeVisible();
+  await expect(card.getByRole("img", { name: "磁盘 60%" })).toBeVisible();
   await expect(card.getByText("US$12 / 月")).toBeVisible();
-  await expect(card.locator(".expiry")).toHaveAttribute("data-level", "attention");
-  await expect(card.locator(".expiry")).toContainText("剩 10 天");
-  // 内存在用量 / 总量后附百分比；磁盘是最满盘使用率（60%，不是根盘的 8.0 GiB / 32 GiB），只有百分比。
-  // 底部本周期之后是累计流量（total_rx / total_tx，不是本周期的 12 GiB / 8.0 GiB）。
-  // CPU 在条下附总核心数（facts.cpu_cores）。
-  await expect(card.getByRole("meter", { name: "内存 3.0 GiB / 4.0 GiB (75%)" })).toBeVisible();
-  await expect(card.getByRole("meter", { name: "磁盘 60%" })).toBeVisible();
-  await expect(card.locator(".node-meter > .num:not(.node-meter-detail)")).toHaveText(["72%", "75%", "60%"]);
-  await expect(card.locator(".node-meter-detail")).toHaveText(["4 核", "3.0 GiB / 4.0 GiB"]);
-  // 用量 / 总量在条下另起一行，百分比列定宽：三条等长，读数再长也不会把条挤短。
-  const barWidths = await card.locator(".node-meter .bar").evaluateAll((bars) => bars.map((bar) => Math.round(bar.getBoundingClientRect().width)));
-  expect(new Set(barWidths).size, barWidths.join()).toBe(1);
-  expect(barWidths[0]).toBeGreaterThan(100);
-  await expect(card.locator(".node-card-foot > dt")).toHaveText(["本周期", "累计流量", "费用", "到期", "运行时长"]);
-  await expect(card.locator(".node-card-foot > dd").nth(1)).toHaveText("↓ 1.5 TiB ↑ 640 GiB");
-  // 运行时长是卡片底部的最后一行，系统信息行不再带它。
-  await expect(card.locator(".node-card-foot > dd").last()).toHaveText("8d 8h");
-  await expect(card.locator(".node-card-foot > dd").last()).toBeVisible();
-  await expect(card.locator(".node-card-meta")).not.toContainText("8d 8h");
-  // 双栈标记在系统信息行尾，只画有公网出口的族（探测失败的 IPv6 不画）；标题行不因它变挤，短名称不截断。
-  await expect(card.locator(".node-card-meta").getByRole("group", { name: "公网出口" })).toHaveText("IPv4IPv6");
-  expect(await card.getByRole("link", { name: "tokyo-core" }).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await expect(card.getByText("剩 10 天")).toHaveAttribute("data-level", "attention");
+  await expect(card.getByRole("group", { name: "公网出口" })).toHaveText("IPv4IPv6");
+  await expect(card.getByRole("link", { name: "tokyo-core" })).toHaveAttribute("href", "/nodes/1");
   const longCard = page.getByRole("article", { name: nodes[3].name });
-  await expect(longCard.locator(".node-card-meta").getByRole("group", { name: "公网出口" })).toHaveText("IPv4");
-  // 离线与从未上报默认展开；访客收起后，轮询带来新数据也不会再展开。
-  const folded = page.locator("details.folded-nodes");
-  await expect(folded.locator("summary")).toHaveText("离线与从未上报 · 2");
-  await expect(folded).toHaveAttribute("open");
-  await expect(folded.getByRole("row")).toHaveCount(3);
-  await expect(folded.getByRole("link", { name: "tokyo-home" })).toBeVisible();
-  // 标题前的箭头随展开状态转向：flex 标题没有浏览器自带的三角，靠它看出能收起。
-  const chevron = () => folded.locator("summary").evaluate((el) => getComputedStyle(el, "::before").transform);
-  const expanded = await chevron();
-  expect(expanded).not.toBe("none");
-  await folded.locator("summary").click();
-  await expect(folded).not.toHaveAttribute("open");
-  expect(await chevron()).not.toBe(expanded);
-  const withExtra = (route: Route) => fulfillRpc(route, PublicService.method.getSnapshot, () => ({ now: BigInt(now), nodes: [...nodes, { id: 6n, name: "新离线节点", country: "", online: false, tags: [], lastSeenAt: BigInt(now - 600) }], tags: ["家宽", "机房"] }));
-  // 换上与撤掉路由后的变化都要等下一次快照轮询：一个周期加请求耗时可能超过断言默认的 5 秒，等两个周期。
-  await page.route(rpcRoute(PublicService.method.getSnapshot), withExtra);
-  await expect(folded.locator("summary")).toHaveText("离线与从未上报 · 3", { timeout: 2 * POLL_MS });
-  await expect(folded).not.toHaveAttribute("open");
-  await page.unroute(rpcRoute(PublicService.method.getSnapshot), withExtra);
-  await expect(folded.locator("summary")).toHaveText("离线与从未上报 · 2", { timeout: 2 * POLL_MS });
-  await folded.locator("summary").click();
-  await expect(folded.getByRole("link", { name: "tokyo-home" })).toBeVisible();
-  await page.screenshot({ path: testInfo.outputPath("cards-dark.png"), fullPage: true });
+  await expect(longCard).toHaveAttribute("data-level", "critical");
+  await expect(longCard.getByRole("group", { name: "公网出口" })).toHaveText("IPv4");
 
   // 浅色：访客切换压过站点的 dark。
   await page.getByRole("button", { name: "明暗切换" }).click();
@@ -213,46 +118,48 @@ test("公开总览：状态墙、详情、卡片、列表视图、手机布局�
   const text = await page.evaluate(() => document.body.innerText);
   for (const word of FORBIDDEN) expect(text, word).not.toContain(word);
 
-  // 列表视图：与管理端总览同一组列（含运行时长）另加到期；全部节点一张表，离线与从未上报不折叠；同样不出现禁止字段。
+  // 列表视图：每台一行，三列用量、网络与到期；只有在线节点有读数。
+  const views = page.getByRole("group", { name: "视图" });
   await views.getByRole("button", { name: "列表" }).click();
-  const list = page.getByRole("region", { name: "节点列表" });
-  await expect(list.getByRole("columnheader")).toHaveText(["状态", "节点", "CPU", "内存", "磁盘", "负载", "网络", "本周期", "运行时长", "到期", "最近上报"]);
+  const list = page.getByRole("table", { name: "节点列表" });
+  await expect(list.getByRole("columnheader")).toHaveText(["节点", "CPU", "内存", "磁盘", "网络 · 5 分钟", "到期"]);
   await expect(list.locator("tbody tr")).toHaveCount(5);
-  const coreRow = list.getByRole("row", { name: "tokyo-core", exact: true });
-  await expect(coreRow.getByRole("meter", { name: "CPU 72%" })).toBeVisible();
-  await expect(coreRow.getByRole("group", { name: "公网出口" })).toHaveText("IPv4IPv6");
-  await expect(coreRow.locator(".expiry")).toContainText("剩 10 天");
-  await expect(coreRow.locator('td[data-label="运行时长"]')).toHaveText("8d 8h");
-  await expect(list.getByRole("row", { name: "等待首次接入", exact: true }).getByRole("img", { name: "从未上报" })).toBeVisible();
+  const coreRow = list.locator("tbody tr").filter({ has: page.getByRole("link", { name: "tokyo-core", exact: true }) });
+  await expect(coreRow.locator(".mbar > span[data-label]")).toHaveText(["72%", "75%", "60%"]);
+  await expect(coreRow.locator(".c-exp")).toHaveText("剩 10 天");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1440);
   await page.screenshot({ path: testInfo.outputPath("list-light.png"), fullPage: true });
   const listText = await page.evaluate(() => document.body.innerText);
   for (const word of FORBIDDEN) expect(listText, word).not.toContain(word);
-  // 视图记在浏览器里，刷新沿用列表；名称链到节点页。
+  // 视图记在浏览器里，刷新沿用列表。
   await page.reload();
   await expect(list.locator("tbody tr")).toHaveCount(5);
-  await expect(coreRow.getByRole("link", { name: "tokyo-core" })).toHaveAttribute("href", "/nodes/1");
+
+  // 请求失败时数据照常显示，上方说明数据停在多久以前，实时指示改为正在重试；恢复后说明消失。
+  const failing = (route: Route) => route.fulfill({ status: 503, body: "" });
+  await page.route(rpcRoute(PublicService.method.getSnapshot), failing);
+  await expect(page.locator('[data-part="stale-banner"]')).toContainText("暂时无法更新", { timeout: 4 * POLL_MS });
+  await expect(header.getByText("更新失败 · 正在重试")).toBeVisible();
+  await expect(list.locator("tbody tr")).toHaveCount(5);
+  await page.unroute(rpcRoute(PublicService.method.getSnapshot), failing);
+  await expect(page.locator('[data-part="stale-banner"]')).toHaveCount(0, { timeout: 4 * POLL_MS });
   await views.getByRole("button", { name: "卡片" }).click();
 
-  // 手机：卡片视图没有横向溢出；离线表的名称折行显示全名，不截断。
+  // 手机：没有横向溢出；列表每台折成三格，网络列不显示；点卡片任意处进节点页。
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
-  for (const cell of await folded.locator("tbody td:first-child").all()) expect(await cell.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   await page.screenshot({ path: testInfo.outputPath("cards-mobile.png"), fullPage: true });
-  // 手机：列表每行折成一张卡（状态点、名称、最近上报；三项用量；网速），负载、本周期、运行时长与到期不显示，没有横向溢出。
   await views.getByRole("button", { name: "列表" }).click();
-  await expect(coreRow.locator('td[data-label="CPU"]')).toBeVisible();
-  for (const label of ["负载", "本周期", "运行时长", "到期"]) await expect(coreRow.locator(`td[data-label="${label}"]`)).toBeHidden();
-  const [dot, cpu] = [await boxOf(coreRow.locator('td[data-label="状态"]')), await boxOf(coreRow.locator('td[data-label="CPU"]'))];
-  expect(cpu.y).toBeGreaterThan(dot.y);
+  await expect(coreRow.locator(".c-net")).toBeHidden();
+  const [nameCell, cpuCell] = [await boxOf(coreRow.locator(".c-name")), await boxOf(coreRow.locator("td").nth(1))];
+  expect(cpuCell.y).toBeGreaterThan(nameCell.y);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   await page.screenshot({ path: testInfo.outputPath("list-mobile.png"), fullPage: true });
-  // 手机：墙是单列列表，点行直接进节点页，没有横向溢出。
-  await views.getByRole("button", { name: "状态墙" }).click();
-  await expect(panel).toHaveCount(0);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
-  await page.screenshot({ path: testInfo.outputPath("wall-mobile.png"), fullPage: true });
-  await page.getByRole("link", { name: nodes[3].name }).click();
+  await views.getByRole("button", { name: "卡片" }).click();
+  // 点仪表的位置：命中的是名称链接扩出来的点击区（盖在读数之上）。
+  await longCard.scrollIntoViewIfNeeded();
+  const gauges = await boxOf(longCard.locator(".gauges"));
+  await page.mouse.click(gauges.x + gauges.width / 2, gauges.y + gauges.height / 2);
   await expect(page).toHaveURL(/\/nodes\/4$/);
 });
 

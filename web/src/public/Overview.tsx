@@ -1,63 +1,134 @@
-import { useQuery } from "@connectrpc/connect-query";
 import { useState } from "react";
-import { errorBanner, queryGate } from "../api/queryGate";
-import { PublicService } from "../gen/heron/v1/public_pb";
-import { regionOptions, tagOptions, useFacetModes } from "../lib/facets";
-import { POLL_MS } from "../lib/poll";
+import { useOutletContext, useSearchParams } from "react-router";
+import { CountryBadge } from "../components/CountryBadge";
+import { Glyph } from "../components/Glyph";
+import type { PublicSnapshot } from "../gen/heron/v1/public_pb";
+import { tagOptions, useFacetModes } from "../lib/facets";
+import { nodeStatus } from "../lib/status";
 import { sameTag, type TagMatch } from "../lib/tags";
-import { FilterRow } from "./FilterRow";
-import { filterPublicNodes, NO_FILTERS, sortNodes, statusCounts, type NodeSort, type ColorBy, type GroupBy, type PublicFilters } from "./filters";
-import { StatusSummary } from "./StatusSummary";
-import { CardGrid } from "./NodeCard";
-import { NodeList } from "./NodeList";
-import { StatusWall } from "./StatusWall";
-import { PUBLIC_FACET_MODE_KEYS, readPublicView, readTagMatch, readWallGroupBy, writePublicView, writeTagMatch, writeWallGroupBy, type View } from "./prefs";
+import { orderNodes, spanText } from "./attention";
+import { useSnapshotFeed } from "./feed";
+import { filterPublicNodes, groupByRegion, NO_FILTERS, SEARCH_PARAM, statusCounts, type PublicFilters, type PublicSearch, type StatusFilter } from "./filters";
+import { NodeCard } from "./NodeCard";
+import { NodeTable } from "./NodeTable";
+import { OverviewBand } from "./OverviewBand";
+import { PUBLIC_FACET_MODE_KEYS, readPublicView, readTagMatch, writePublicView, writeTagMatch, type View } from "./prefs";
+import { useRateHistory, type RateHistory } from "./rateHistory";
+import { Toolbar } from "./Toolbar";
 
+// 公开总览按快照的四种状态分支（feed.ts）：首次加载画骨架，首次失败给重试，有数据时画总览；之后的请求失败时数据照常显示，
+// 上方加一条说明数据停在多久以前。
 export function PublicOverview() {
-  const snap = useQuery(PublicService.method.getSnapshot, {}, { refetchInterval: POLL_MS });
-  const [filters, setFilters] = useState<PublicFilters>(() => ({ ...NO_FILTERS, tagMatch: readTagMatch() }));
+  const { feed, retry } = useSnapshotFeed();
+  const history = useRateHistory(feed.kind === "live" || feed.kind === "stale" ? feed.data : undefined);
+  switch (feed.kind) {
+    case "loading": return <Loading />;
+    case "failed": return <Failed onRetry={retry} />;
+    case "live": return <Ready snap={feed.data} history={history} />;
+    case "stale": return <Ready snap={feed.data} history={history} staleFor={(feed.failedAt - feed.since) / 1000} />;
+  }
+}
+
+function Loading() {
+  return (
+    <section className="public-overview" aria-busy="true">
+      <p className="sr-only" role="status">加载中…</p>
+      <div className="overview-band" aria-hidden="true">{[0, 1, 2, 3].map((i) => <div key={i} className="panel skeleton" />)}</div>
+      <div className="cards" aria-hidden="true">{[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="node-card skeleton" />)}</div>
+    </section>
+  );
+}
+
+function Failed({ onRetry }: { onRetry: () => void }) {
+  return (
+    <section className="public-overview">
+      <div className="empty-state" role="alert">
+        <Glyph name="wifi-off" size={40} />
+        <h1>无法读取节点状态。</h1>
+        <p>服务暂时不可用，稍后会自动重试。</p>
+        <button type="button" className="button" onClick={onRetry}><Glyph name="refresh-cw" />重试</button>
+      </div>
+    </section>
+  );
+}
+
+function Ready({ snap, history, staleFor }: { snap: PublicSnapshot; history: RateHistory; staleFor?: number }) {
+  // 搜索词归顶栏（PublicLayout 经 outlet context 给出）；单独挂载（没有顶栏）时从地址取初值、自己持有。
+  const outlet = useOutletContext<PublicSearch | undefined>();
+  const [params] = useSearchParams();
+  const [ownSearch, setOwnSearch] = useState(() => params.get(SEARCH_PARAM) ?? "");
+  const search = outlet?.search ?? ownSearch;
+  const setSearch = outlet?.setSearch ?? setOwnSearch;
+  const [filters, setFilters] = useState<Omit<PublicFilters, "search">>(() => ({ ...NO_FILTERS, tagMatch: readTagMatch() }));
   const chooseTagMatch = (match: TagMatch) => { setFilters((current) => ({ ...current, tagMatch: match })); writeTagMatch(match); };
   const [view, setView] = useState<View>(readPublicView);
   const chooseView = (next: View) => { setView(next); writePublicView(next); };
-  const [groupBy, setGroupBy] = useState<GroupBy>(readWallGroupBy);
-  const chooseGroupBy = (next: GroupBy) => { setGroupBy(next); writeWallGroupBy(next); };
   const [modes, chooseMode] = useFacetModes(PUBLIC_FACET_MODE_KEYS);
-  const [colorBy, setColorBy] = useState<ColorBy>("status");
-  const [sort, setSort] = useState<NodeSort>("default");
-  const [selectedId, setSelectedId] = useState<bigint | null>(null);
-  const gate = queryGate(snap);
-  if (!gate.ready) return gate.loading ?? errorBanner(...gate.errors);
-  const all = gate.data.nodes;
-  const now = Number(gate.data.now);
-  const regions = regionOptions(all);
-  const tags = tagOptions(all, gate.data.tags);
-  // 生效的选择集只取当前快照里仍存在的地区与标签（标签按折叠比较，换成标签栏上的写法）：被选的项在轮询后消失时
-  // 从选择集里移除，而不是留下一个看不见的过滤条件。
-  const liveRegions = filters.regions.filter((code) => regions.some((r) => r.value === code));
-  const liveTags = gate.data.tags.filter((tag) => filters.tags.some((s) => sameTag(s, tag)));
-  // 已出租这一档只在快照里有已出租节点时存在（FilterRow）；选中它之后节点都不再出租，这一档消失，筛选退回全部，
-  // 不留下一个看不见的过滤条件。
+  const all = snap.nodes;
+  const now = Number(snap.now);
+  if (all.length === 0) {
+    return (
+      <section className="public-overview">
+        <div className="empty-state"><Glyph name="server" size={40} /><h1>没有公开的节点。</h1></div>
+      </section>
+    );
+  }
+  const tags = tagOptions(all, snap.tags);
+  // 生效的选择集只取当前快照里仍存在的标签（按折叠比较，换成标签栏上的写法）：被选的标签在轮询后消失时从选择集里移除，
+  // 而不是留下一个看不见的过滤条件。地区胶囊对已选地区常驻（Toolbar），不在这里收窄。
+  const liveTags = snap.tags.filter((tag) => filters.tags.some((s) => sameTag(s, tag)));
+  // 已出租这一档只在快照里有已出租节点时存在；选中它之后节点都不再出租，这一档消失，筛选退回全部。
   const rentedTier = all.some((n) => n.rented);
   const liveStatus = filters.status === "rented" && !rentedTier ? "all" : filters.status;
-  if (liveRegions.length !== filters.regions.length || liveTags.length !== filters.tags.length || liveStatus !== filters.status) setFilters({ ...filters, regions: liveRegions, tags: liveTags, status: liveStatus });
-  const effective: PublicFilters = { ...filters, regions: liveRegions, tags: liveTags, status: liveStatus };
-  const nodes = filterPublicNodes(all, effective);
-  // 没有任何标签时分组下拉不出现，按标签分组也只剩「无标签」一组：此时按地区分组，不留下看不见的设置。
-  const wallGroupBy: GroupBy = gate.data.tags.length > 0 ? groupBy : "region";
+  if (liveTags.length !== filters.tags.length || liveStatus !== filters.status) setFilters({ ...filters, tags: liveTags, status: liveStatus });
+  const effective: PublicFilters = { ...filters, tags: liveTags, status: liveStatus, search };
+  const onFilters = (next: PublicFilters) => {
+    const { search: nextSearch, ...rest } = next;
+    setFilters(rest);
+    if (nextSearch !== search) setSearch(nextSearch);
+  };
+  const nodes = filterPublicNodes(all, effective, now);
+  const filtered = effective.search !== "" || effective.regions.length > 0 || effective.tags.length > 0 || effective.status !== "all";
   return (
-    <section className="public-overview">
-      {gate.banner}
-      {all.length === 0 && <p className="muted">没有公开的节点。</p>}
-      {all.length > 0 && (
-        <>
-          <StatusSummary nodes={nodes} />
-          <FilterRow filters={effective} onFilters={setFilters} statusCounts={statusCounts(all, effective)} rentedTier={rentedTier} regions={regions} tags={tags} modes={modes} onMode={chooseMode} onTagMatch={chooseTagMatch} view={view} onView={chooseView} groupBy={wallGroupBy} onGroupBy={chooseGroupBy} colorBy={colorBy} onColorBy={setColorBy} sort={sort} onSort={setSort} />
-          {nodes.length === 0 && <p className="muted">没有符合筛选条件的节点。</p>}
-          {nodes.length > 0 && view === "wall" && <StatusWall nodes={nodes} tags={gate.data.tags} now={now} groupBy={wallGroupBy} colorBy={colorBy} selectedId={selectedId} onSelect={setSelectedId} />}
-          {nodes.length > 0 && view === "cards" && <CardGrid nodes={sortNodes(nodes, sort)} now={now} />}
-          {nodes.length > 0 && view === "list" && <NodeList nodes={sortNodes(nodes, sort)} now={now} />}
-        </>
+    <section className="public-overview" aria-label="节点总览">
+      {staleFor !== undefined && (
+        <div className="stale-banner" role="status" data-part="stale-banner">
+          <Glyph name="triangle-alert" />
+          <span>暂时无法更新，显示的是 <b>{spanText(staleFor)}前</b> 的数据。正在重试。</span>
+        </div>
       )}
+      <h1 className="sr-only">节点总览</h1>
+      <OverviewBand nodes={all} now={now} history={history} onStatus={(status: StatusFilter) => onFilters({ ...effective, status })} />
+      <div data-part="cards">
+        <Toolbar filters={effective} onFilters={onFilters} counts={statusCounts(all, effective, now)} rentedTier={rentedTier}
+          regionScope={filterPublicNodes(all, { ...effective, regions: [] }, now)} tags={tags} modes={modes} onMode={chooseMode} onTagMatch={chooseTagMatch}
+          view={view} onView={chooseView} />
+        {nodes.length === 0 ? (
+          <div className="no-match">
+            <p>没有符合筛选条件的节点。</p>
+            <button type="button" className="button" onClick={() => onFilters({ ...NO_FILTERS, tagMatch: effective.tagMatch })}>清除筛选</button>
+          </div>
+        ) : view === "list" ? (
+          <NodeTable nodes={orderNodes(nodes, now)} now={now} history={history} />
+        ) : filtered ? (
+          <div className="cards">{orderNodes(nodes, now).map((n) => <NodeCard key={String(n.id)} node={n} now={now} rates={history.nodes.get(n.id)} grouped={false} />)}</div>
+        ) : (
+          groupByRegion(nodes).map((g) => {
+            const online = g.nodes.filter((n) => nodeStatus(n) === "online").length;
+            const offline = g.nodes.filter((n) => nodeStatus(n) === "offline").length;
+            return (
+              <section key={g.key} className="region" aria-labelledby={`region-${g.key || "unknown"}`}>
+                <h2 className="region-head" id={`region-${g.key || "unknown"}`}>
+                  <CountryBadge code={g.key} />{g.name}
+                  <span className="n">{online} 在线 · 共 {g.nodes.length}</span>
+                  {offline > 0 && <span className="region-offline">{offline} 台离线</span>}
+                </h2>
+                <div className="cards">{orderNodes(g.nodes, now).map((n) => <NodeCard key={String(n.id)} node={n} now={now} rates={history.nodes.get(n.id)} grouped />)}</div>
+              </section>
+            );
+          })
+        )}
+      </div>
     </section>
   );
 }

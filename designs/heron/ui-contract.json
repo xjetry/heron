@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 2,
+  "project": {
+    "name": "Heron",
+    "slug": "heron",
+    "surfaceType": "operational"
+  },
+  "content": {
+    "defaultProfile": "operational-strict",
+    "inventory": "content-inventory.json",
+    "approvedCopySources": []
+  },
+  "designSources": null,
+  "surfaces": [
+    {
+      "id": "public-overview",
+      "contentProfile": "operational-strict",
+      "prototype": {
+        "entry": "index.html",
+        "assetPath": "index.html",
+        "files": [
+          "index.html",
+          "app.css",
+          "app.js",
+          "fixtures.js",
+          "styles/params.js",
+          "assets/heron.svg",
+          "icons/sprite.svg",
+          "fonts/inter-latin-wght-normal.woff2",
+          "fonts/jetbrains-mono-latin-wght-normal.woff2"
+        ],
+        "states": [
+          "ready",
+          "loading",
+          "empty",
+          "error",
+          "stale",
+          "no-match"
+        ],
+        "stableIds": [
+          "header",
+          "brand",
+          "live",
+          "search",
+          "theme-toggle",
+          "stale-banner",
+          "overview",
+          "toolbar",
+          "cards",
+          "node-card",
+          "node-table"
+        ],
+        "fixtures": [
+          "demo",
+          "worst",
+          "calm"
+        ]
+      },
+      "production": {
+        "routeOrWindow": "/ (public build, web/src/public/router.tsx)",
+        "files": [
+          "web/src/public/Overview.tsx",
+          "web/src/public/StatusSummary.tsx",
+          "web/src/public/FilterRow.tsx",
+          "web/src/public/StatusWall.tsx",
+          "web/src/public/NodeCard.tsx",
+          "web/src/public/NodeList.tsx",
+          "web/src/public/DetailPanel.tsx",
+          "web/src/public/Layout.tsx",
+          "web/src/public/public.css",
+          "web/src/styles.css"
+        ],
+        "interfaces": [
+          "heron.v1.PublicService/GetSite",
+          "heron.v1.PublicService/GetSnapshot",
+          "heron.v1.PublicService/QueryMetrics"
+        ],
+        "tests": [
+          "web/src/public/*.test.tsx",
+          "web/e2e/public-overview.spec.ts",
+          "web/e2e/region-filter.spec.ts"
+        ]
+      },
+      "status": "implemented"
+    }
+  ]
+}

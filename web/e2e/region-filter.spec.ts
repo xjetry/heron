@@ -1,7 +1,7 @@
 import { AdminService } from "../src/gen/heron/v1/admin_pb";
 import { boxOf, expect, login, must, mustField, rpc, test } from "./fixtures";
 
-test('公开页地区多选与家宽标签交集，标签匹配方式，未知和手机布局', async ({ page, browserName, hub }, testInfo) => {
+test('公开页地区胶囊多选与家宽标签交集，标签匹配方式，未知和手机布局', async ({ page, browserName, hub }, testInfo) => {
   const ids: bigint[] = [];
   await page.goto('/admin/login');
   await login(page);
@@ -18,44 +18,43 @@ test('公开页地区多选与家宽标签交集，标签匹配方式，未知�
     must(await rpc(page, AdminService.method.updateNode, { id, name, public: true, countryPin, tags: [tag], trafficResetDay: 1, offlineGraceS: 0 }));
   }
   await page.goto('/');
-  // 方块只在状态墙上：墙画出全部节点，含离线与从未上报。
-  await page.getByRole('group', { name: '视图' }).getByRole('button', { name: '状态墙' }).click();
-  const tiles = page.locator('.tile');
-  await expect(tiles).toHaveCount(6);
-  // 地区与标签是筛选行上的入口，点开后面板平铺带计数的选项；选择方式默认单选，切到多选后逐个勾选。
-  const regionFacet = page.getByRole('button', { name: /^地区 / });
+  // 新建的节点都还没有上报：卡片画出全部节点，按地区分组，未知最后。
+  const cards = page.getByRole('article');
+  await expect(cards).toHaveCount(6);
+  await expect(page.locator('.region-head')).toHaveCount(4);
+  // 地区是常驻的胶囊行：逐个翻转，多选取并集；选了地区后卡片不再分组。
   const regions = page.getByRole('group', { name: '地区' });
-  const chip = (group: typeof regions, name: string) => group.getByRole('list').getByRole('button', { name: new RegExp(`^${name}( \\d+)?$`) });
-  await regionFacet.click();
-  await expect(regions.locator('.facet-chip-label')).toHaveText(['香港', '日本', '美国', '未知']);
-  await regions.getByRole('group', { name: '选择方式' }).getByRole('button', { name: '多选' }).click();
-  await chip(regions, '香港').click();
-  await chip(regions, '日本').click();
-  await expect(regionFacet).toHaveAccessibleName('地区 已选 2 个');
-  // Esc 收起面板并把焦点还给入口。
-  await chip(regions, '日本').press('Escape');
-  await expect(regions).toHaveCount(0);
-  await expect(regionFacet).toBeFocused();
+  const region = (name: string) => regions.getByRole('button', { name: new RegExp(`^${name} `) });
+  expect(await regions.getByRole('button').evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')))).toEqual(['全部地区 6', '香港 2', '日本 2', '美国 1', '未知 1']);
+  await region('香港').click();
+  await region('日本').click();
+  await expect(region('香港')).toHaveAttribute('aria-pressed', 'true');
+  await expect(region('日本')).toHaveAttribute('aria-pressed', 'true');
+  await expect(cards).toHaveCount(4);
+  await expect(page.locator('.region-head')).toHaveCount(0);
+  // 标签是工具栏上的入口，点开后面板平铺带计数的选项；Esc 收起面板并把焦点还给入口。
   const tagFacet = page.getByRole('button', { name: /^标签 / });
   const tags = page.getByRole('group', { name: '标签' });
+  const chip = (name: string) => tags.getByRole('list').getByRole('button', { name: new RegExp(`^${name}( \\d+)?$`) });
   await tagFacet.click();
-  await chip(tags, '家宽').click();
-  await expect(tiles).toHaveCount(2);
-  await expect(tiles.locator('.tile-name')).toHaveText([`香港家宽-${browserName}`, `日本家宽-${browserName}`]);
+  await chip('家宽').click();
+  await expect(cards).toHaveCount(2);
+  expect(await cards.evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')))).toEqual([`香港家宽-${browserName}`, `日本家宽-${browserName}`]);
   // 标签多选默认同时满足：家宽与机房没有节点同时带，滤空；改成满足任一后两类都在。
   await tags.getByRole('group', { name: '选择方式' }).getByRole('button', { name: '多选' }).click();
-  await chip(tags, '机房').click();
-  await expect(tiles).toHaveCount(0);
+  await chip('机房').click();
+  await expect(cards).toHaveCount(0);
+  await expect(page.getByText('没有符合筛选条件的节点。')).toBeVisible();
   await tags.getByRole('group', { name: '匹配方式' }).getByRole('button', { name: '满足任一' }).click();
-  await expect(tiles).toHaveCount(4);
+  await expect(cards).toHaveCount(4);
   await page.setViewportSize({ width: 1440, height: 960 });
-  // 面板在 DOM 里紧跟标签入口，视觉上却排在筛选行全部控件之后、独占一行（CSS order）。
-  const below = async (name: RegExp) => {
-    const [panel, control] = [await boxOf(tags), await boxOf(page.getByRole('button', { name }))];
-    expect(panel.y).toBeGreaterThanOrEqual(control.y + control.height);
-  };
-  await below(/^在线 \d+$/);
-  await below(/^着色依据 /);
+  // 面板独占一行，排在工具栏的状态档、视图切换与地区胶囊之后。
+  const [panel, statusGroup, regionRow] = [await boxOf(tags), await boxOf(page.getByRole('group', { name: '节点状态' })), await boxOf(regions)];
+  expect(panel.y).toBeGreaterThanOrEqual(regionRow.y + regionRow.height);
+  expect(panel.x).toBeLessThanOrEqual(statusGroup.x);
+  await chip('机房').press('Escape');
+  await expect(tags).toHaveCount(0);
+  await expect(tagFacet).toBeFocused();
   await page.screenshot({ path: testInfo.outputPath('regions-desktop.png'), fullPage: true });
   await page.setViewportSize({ width: 375, height: 812 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
@@ -63,16 +62,14 @@ test('公开页地区多选与家宽标签交集，标签匹配方式，未知�
   await page.setViewportSize({ width: 1440, height: 960 });
   // 选择方式与匹配方式记在浏览器里，刷新沿用；选择本身不记。
   await page.reload();
-  await expect(tiles).toHaveCount(6);
+  await expect(cards).toHaveCount(6);
   await tagFacet.click();
   await expect(tags.getByRole('group', { name: '选择方式' }).getByRole('button', { name: '多选' })).toHaveAttribute('aria-pressed', 'true');
   await expect(tags.getByRole('group', { name: '匹配方式' }).getByRole('button', { name: '满足任一' })).toHaveAttribute('aria-pressed', 'true');
-  await chip(tags, '全部').press('Escape');
-  await regionFacet.click();
-  await regions.getByRole('group', { name: '选择方式' }).getByRole('button', { name: '单选' }).click();
-  await chip(regions, '未知').click();
-  await expect(tiles).toHaveCount(1);
-  await expect(tiles.locator('.tile-name')).toHaveText([`待探测-${browserName}`]);
-  await chip(regions, '未知').click();
-  await expect(tiles).toHaveCount(6);
+  await chip('全部').press('Escape');
+  await region('未知').click();
+  await expect(cards).toHaveCount(1);
+  expect(await cards.evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')))).toEqual([`待探测-${browserName}`]);
+  await region('全部地区').click();
+  await expect(cards).toHaveCount(6);
 });

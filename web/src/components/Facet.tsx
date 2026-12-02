@@ -41,17 +41,18 @@ export type FacetExclusive = { label: string; name: string; count: number; on: b
 type TagFacet = FacetSelection & { match: TagMatch; onMatch: (match: TagMatch) => void; exclusive?: FacetExclusive };
 
 // 筛选行里的地区与标签两个入口。每个入口的面板在 DOM 里紧跟自己的入口按钮，Tab 从入口直接进面板；视觉上由 CSS order
-// 排到筛选行最后、独占一行（styles.css 的 .facet-panel）。tags 缺省时不出标签入口，何时出现由调用方判定。
+// 排到筛选行最后、独占一行（styles.css 的 .facet-panel）。regions 或 tags 缺省时不出对应入口，何时出现由调用方判定
+// （公开总览的地区是常驻的胶囊行，只用这里的标签入口）。
 // 只有标签有匹配方式：一个节点只有一个地区，地区多选只能取并集（lib/facets.ts 的 matchesRegion）。
 export function FacetFilters({ regions, tags, modes, onMode }: {
-  regions: FacetSelection; tags?: TagFacet;
+  regions?: FacetSelection; tags?: TagFacet;
   modes: Readonly<Record<Facet, FacetMode>>; onMode: (facet: Facet, mode: FacetMode) => void;
 }) {
   const [openFacet, setOpenFacet] = useState<Facet | null>(null);
   const triggers = useRef<Partial<Record<Facet, HTMLButtonElement | null>>>({});
   const panelId = useId();
   const facets = [
-    { key: "region" as const, label: "地区", ...regions, hint: "显示属于任一所选地区的节点。" },
+    ...(regions ? [{ key: "region" as const, label: "地区", ...regions, hint: "显示属于任一所选地区的节点。" }] : []),
     ...(tags ? [{
       key: "tag" as const, label: "标签", ...tags, match: { value: tags.match, onChange: tags.onMatch },
       hint: tags.match === "all" ? "只显示同时带有全部所选标签的节点。" : "显示带有任一所选标签的节点。",
