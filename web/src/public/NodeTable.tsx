@@ -1,13 +1,12 @@
 import { Link } from "react-router";
 import { usage } from "../components/Bar";
 import { CountryBadge } from "../components/CountryBadge";
-import { Glyph } from "../components/Glyph";
 import type { PublicNode } from "../gen/heron/v1/public_pb";
 import { remainingText } from "../lib/billing";
-import { bytes, percent } from "../lib/format";
+import { percent } from "../lib/format";
 import { expiryLevel, nodeStatus, STATUS_LABEL, usageLevel } from "../lib/status";
 import { offlineFor, spanText } from "./attention";
-import { AreaChart, Meter } from "./charts";
+import { AreaChart, Flow, Meter } from "./charts";
 import { HISTORY_WINDOW_S, padSeries, type RateHistory, type Rates } from "./rateHistory";
 
 // 列表视图：每台一行，三列用量条、网络速率与速率图、到期。顺序由调用方给出（attention.ts 的 orderNodes）。
@@ -40,10 +39,9 @@ function Row({ node, now, rates }: { node: PublicNode; now: number; rates: reado
     <tr data-status={status}>
       <td className="c-name">
         <div className="nm">
-          <span className="status-dot" data-status={status} aria-hidden="true" />
-          <Link to={`/nodes/${node.id}`} title={node.name}>{node.name}</Link>
           <CountryBadge code={node.country} />
-          {!live && <span className="node-state" data-status={status}>{status === "offline" ? `离线 ${spanText(offlineFor(node, now))}` : STATUS_LABEL[status]}</span>}
+          <Link to={`/nodes/${node.id}`} title={node.name}>{node.name}</Link>
+          {!live && <span className="node-state" data-status={status}><span className="status-dot" data-status={status} aria-hidden="true" />{status === "offline" ? `离线 ${spanText(offlineFor(node, now))}` : STATUS_LABEL[status]}</span>}
         </div>
       </td>
       <td><Usage live={live} label="CPU" value={m?.cpuPct} /></td>
@@ -52,11 +50,8 @@ function Row({ node, now, rates }: { node: PublicNode; now: number; rates: reado
       <td className="c-net">
         {live ? (
           <div className="netcell">
-            <span>
-              <span data-dir="down"><Glyph name="arrow-down" size={14} />{m?.netRxBps !== undefined ? `${bytes(m.netRxBps)}/s` : "–"}</span>
-              <span data-dir="up"><Glyph name="arrow-up" size={14} />{m?.netTxBps !== undefined ? `${bytes(m.netTxBps)}/s` : "–"}</span>
-            </span>
-            <AreaChart down={padSeries((rates ?? []).map((r) => r.rx))} height={24} />
+            <span className="flows"><Flow dir="down" bps={m?.netRxBps} /><Flow dir="up" bps={m?.netTxBps} /></span>
+            <AreaChart down={padSeries((rates ?? []).map((r) => r.rx))} up={padSeries((rates ?? []).map((r) => r.tx))} height={24} />
           </div>
         ) : <span className="faint">–</span>}
       </td>
@@ -74,7 +69,7 @@ function Usage({ live, label, value }: { live: boolean; label: string; value: nu
   const tone = level === "neutral" ? undefined : level;
   return (
     <div className="mbar">
-      <Meter value={value ?? 0} level={tone} />
+      <Meter value={value} level={tone} />
       <span data-label={label} data-level={tone}>{value === undefined ? "–" : percent(value)}</span>
     </div>
   );

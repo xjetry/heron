@@ -62,7 +62,7 @@
 - Typography: Inter Variable and JetBrains Mono Variable bundled from `@fontsource`; CJK falls back to system fonts; numbers use tabular figures
 - Density/layout: Operate surfaces; density set by daily operator use
 - Required interaction conventions: `/` and Ctrl/Cmd+K focus search; native `<dialog>`; view and filter preferences persist locally
-- Forbidden patterns: decorative banners, illustrations, gradients, colour used for anything other than state or interaction
+- Forbidden patterns: decorative banners, illustrations, gradients, colour used for anything other than state, interaction or traffic direction (download and upload have fixed colours that do not follow the site accent; changed 2026-12-03 by user decision)
 - Accessibility requirements: WCAG 2.2 AA in light and dark; colour never the only signal of node state
 - Motion/reduced-motion requirements: live data refresh never animates; press feedback and panel open only; `prefers-reduced-motion` honoured
 

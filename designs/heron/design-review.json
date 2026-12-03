@@ -4,7 +4,12 @@
     {
       "path": "index.html",
       "status": "approved",
-      "approvalEvidence": "User message 2026-12-02 \"批准可以实施\" after reviewing the cards-direction public overview (all states, demo/worst/calm, light/dark, 1440/1280/390); combined sha256 of prototype files f3c82ea5458f4766"
+      "approvalEvidence": "User message 2026-12-03 \"批准 开始实施\" after reviewing the revision-3 public overview (hero surface with status/network/regions, meter cards, list; all states, demo/worst/calm, light/dark, 1440/1280/1024/390); combined sha256 of prototype files de2d44dd9715277b"
+    },
+    {
+      "path": "admin.html",
+      "status": "approved",
+      "approvalEvidence": "User message 2026-12-03 \"批准 开始实施\" after reviewing the revision-3 admin prototype (shell, login, overview, nodes, editor drawer, appearance; ready/loading/error/empty/stale, light/dark, 1440/1280/390); combined sha256 of prototype files afc7c3f1e8709017"
     }
   ]
 }

@@ -33,7 +33,7 @@ function Loading() {
   return (
     <section className="public-overview" aria-busy="true">
       <p className="sr-only" role="status">加载中…</p>
-      <div className="overview-band" aria-hidden="true">{[0, 1, 2, 3].map((i) => <div key={i} className="panel skeleton" />)}</div>
+      <div className="overview-band skeleton" aria-hidden="true" />
       <div className="cards" aria-hidden="true">{[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="node-card skeleton" />)}</div>
     </section>
   );
@@ -43,7 +43,7 @@ function Failed({ onRetry }: { onRetry: () => void }) {
   return (
     <section className="public-overview">
       <div className="empty-state" role="alert">
-        <Glyph name="wifi-off" size={40} />
+        <span className="empty-icon"><Glyph name="wifi-off" size={28} /></span>
         <h1>无法读取节点状态。</h1>
         <p>服务暂时不可用，稍后会自动重试。</p>
         <button type="button" className="button" onClick={onRetry}><Glyph name="refresh-cw" />重试</button>
@@ -77,7 +77,7 @@ function Ready({ snap, history, staleFor }: { snap: PublicSnapshot; history: Rat
     return (
       <section className="public-overview">
         {staleBanner}
-        <div className="empty-state"><Glyph name="server" size={40} /><h1>没有公开的节点。</h1></div>
+        <div className="empty-state"><span className="empty-icon"><Glyph name="server" size={28} /></span><h1>没有公开的节点。</h1></div>
       </section>
     );
   }
@@ -101,9 +101,11 @@ function Ready({ snap, history, staleFor }: { snap: PublicSnapshot; history: Rat
     <section className="public-overview" aria-label="节点总览">
       {staleBanner}
       <h1 className="sr-only">节点总览</h1>
-      <OverviewBand nodes={all} now={now} history={history} onStatus={(status: StatusFilter) => onFilters({ ...effective, status })} />
+      <OverviewBand nodes={all} now={now} history={history} regions={effective.regions}
+        onStatus={(status: StatusFilter) => onFilters({ ...effective, status })}
+        onRegion={(code) => onFilters({ ...effective, regions: effective.regions.length === 1 && effective.regions[0] === code ? [] : [code] })} />
       <div data-part="cards">
-        <Toolbar filters={effective} onFilters={onFilters} counts={statusCounts(all, effective, now)} rentedTier={rentedTier}
+        <Toolbar total={nodes.length} filters={effective} onFilters={onFilters} counts={statusCounts(all, effective, now)} rentedTier={rentedTier}
           regionScope={filterPublicNodes(all, { ...effective, regions: [] }, now)} tags={tags} modes={modes} onMode={chooseMode} onTagMatch={chooseTagMatch}
           view={view} onView={chooseView} />
         {nodes.length === 0 ? (
@@ -123,7 +125,7 @@ function Ready({ snap, history, staleFor }: { snap: PublicSnapshot; history: Rat
               <section key={g.key} className="region" aria-labelledby={`region-${g.key || "unknown"}`}>
                 <h2 className="region-head" id={`region-${g.key || "unknown"}`}>
                   <CountryBadge code={g.key} />{g.name}
-                  <span className="n">{online} 在线 · 共 {g.nodes.length}</span>
+                  <span className="n">{online} / {g.nodes.length} 在线</span>
                   {offline > 0 && <span className="region-offline">{offline} 台离线</span>}
                 </h2>
                 <div className="cards">{orderNodes(g.nodes, now).map((n) => <NodeCard key={String(n.id)} node={n} now={now} rates={history.nodes.get(n.id)} grouped />)}</div>

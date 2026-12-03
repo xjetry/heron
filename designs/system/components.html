@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Heron 设计规范 · 第 3 版</title>
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="components.css">
+  <link rel="stylesheet" href="preview.css">
+  <script src="preview.js" defer></script>
+</head>
+<body>
+  <header class="pv-head">
+    <h1>Heron 设计规范 <span class="count">第 3 版</span></h1>
+    <p>变量见 <code>tokens.css</code>，组件见 <code>components.css</code>，规则见 <code>foundations.md</code>。左右两列分别是浅色与深色，内容相同。</p>
+  </header>
+
+  <div class="pv-cols">
+    <template id="col">
+      <section class="pv-col">
+        <h2 class="pv-theme"></h2>
+
+        <h3 class="pv-h">颜色</h3>
+        <div class="pv-swatches">
+          <span data-sw="--bg">bg</span><span data-sw="--surface">surface</span><span data-sw="--surface-2">surface-2</span><span data-sw="--surface-3">surface-3</span>
+          <span data-sw="--track">track</span><span data-sw="--line">line</span><span data-sw="--line-2">line-2</span><span data-sw="--control-line">control-line</span>
+          <span data-sw="--text">text</span><span data-sw="--text-2">text-2</span><span data-sw="--text-3">text-3</span><span data-sw="--accent">accent</span>
+          <span data-sw="--flow-down">flow-down</span><span data-sw="--flow-up">flow-up</span><span data-sw="--ok">ok</span><span data-sw="--warn">warn</span>
+          <span data-sw="--bad">bad</span><span data-sw="--maint">maint</span><span data-sw="--idle">idle</span><span data-sw="--accent-soft">accent-soft</span>
+        </div>
+
+        <h3 class="pv-h">对比度（实测）</h3>
+        <table class="pv-contrast"><thead><tr><th>前景</th><th>背景</th><th>比值</th><th>要求</th></tr></thead><tbody></tbody></table>
+
+        <h3 class="pv-h">字号</h3>
+        <div class="pv-type">
+          <p style="font-size:var(--fs-4xl);font-weight:600;letter-spacing:-0.03em;line-height:1">153 <small>48 / 4xl</small></p>
+          <p style="font-size:var(--fs-2xl);font-weight:600;letter-spacing:-0.02em">14.8 MiB/s <small>24 / 2xl</small></p>
+          <p style="font-size:var(--fs-xl);font-weight:600">全部节点 <small>18 / xl</small></p>
+          <p style="font-size:var(--fs-lg);font-weight:600">青石 osa-lite 7 <small>16 / lg</small></p>
+          <p style="font-size:var(--fs-base)">正文与读数 <small>14 / base</small></p>
+          <p style="font-size:var(--fs-md)">控件与列表 <small>13 / md</small></p>
+          <p style="font-size:var(--fs-sm);color:var(--text-3)">说明与单位 <small>12 / sm</small></p>
+          <p style="font-size:var(--fs-xs);color:var(--text-3)">坐标轴 <small>11 / xs</small></p>
+        </div>
+
+        <h3 class="pv-h">形状与层级</h3>
+        <div class="pv-row">
+          <div class="pv-shape surface">surface · 16</div>
+          <div class="pv-shape well">well · 10</div>
+          <div class="pv-shape surface" style="box-shadow:var(--elev-2);border-radius:var(--r-xl)">elev-2 · 20</div>
+        </div>
+
+        <h3 class="pv-h">控件</h3>
+        <div class="pv-row">
+          <button type="button" class="btn btn--primary">主要操作</button>
+          <button type="button" class="btn">次要操作</button>
+          <button type="button" class="btn btn--ghost">无边框</button>
+          <button type="button" class="btn" disabled>不可用</button>
+          <button type="button" class="icon-btn icon-btn--ghost" aria-label="明暗切换"><svg class="ic" aria-hidden="true"><use href="icons/sprite.svg#sun-moon"/></svg></button>
+        </div>
+        <div class="pv-row">
+          <label class="search" style="width:240px"><svg class="ic" aria-hidden="true"><use href="icons/sprite.svg#search"/></svg><span class="visually-hidden">搜索节点</span><input type="search" placeholder="搜索名称、标签"><kbd aria-hidden="true">/</kbd></label>
+          <div class="seg" role="group" aria-label="节点状态"><button type="button" aria-pressed="true">全部 <span class="n">167</span></button><button type="button" aria-pressed="false">需处理 <span class="n">19</span></button><button type="button" aria-pressed="false">离线 <span class="n">13</span></button></div>
+        </div>
+        <div class="pv-row">
+          <button type="button" class="chip" aria-pressed="true"><svg class="ic ic--sm" aria-hidden="true"><use href="icons/sprite.svg#earth"/></svg>全部地区 <span class="n">167</span></button>
+          <button type="button" class="chip" aria-pressed="false">日本 <span class="n">46</span><span class="alert">4 离线</span></button>
+          <button type="button" class="chip" aria-pressed="false">韩国 <span class="n">9</span></button>
+          <span class="cc">JP</span><span class="tag">生产</span><span class="count">12</span><span class="kbd">/</span>
+        </div>
+
+        <h3 class="pv-h">节点状态</h3>
+        <div class="pv-row">
+          <span class="state" data-s="online"><span class="dot" data-s="online"></span>在线</span>
+          <span class="state" data-s="offline"><span class="dot" data-s="offline"></span>离线</span>
+          <span class="state" data-s="maintenance"><span class="dot" data-s="maintenance"></span>维护中</span>
+          <span class="state" data-s="never"><span class="dot" data-s="never"></span>从未上报</span>
+          <span class="state" data-s="rented"><span class="dot" data-s="rented"></span>已出租</span>
+        </div>
+
+        <h3 class="pv-h">用量</h3>
+        <div class="pv-stack">
+          <div class="meter-row"><div class="meter-row__h"><span class="l">CPU</span><span class="d">负载 0.39</span><span class="v">21%</span></div><span class="meter"><i style="width:21%"></i></span></div>
+          <div class="meter-row"><div class="meter-row__h"><span class="l">内存</span><span class="d">5.4 GiB / 8 GiB</span><span class="v lv-warn">72%</span></div><span class="meter"><i data-lv="warn" style="width:72%"></i></span></div>
+          <div class="meter-row"><div class="meter-row__h"><span class="l">磁盘</span><span class="d"></span><span class="v lv-bad">94%</span></div><span class="meter"><i data-lv="bad" style="width:94%"></i></span></div>
+          <div class="meter-row"><div class="meter-row__h"><span class="l">CPU</span><span class="d">2 核</span><span class="v na">–</span></div><span class="meter meter--na"><i></i></span></div>
+          <div class="stack" aria-hidden="true"><i style="flex:153;background:var(--ok)"></i><i style="flex:13;background:var(--bad)"></i><i style="flex:1;background:var(--idle)"></i></div>
+        </div>
+
+        <h3 class="pv-h">流量</h3>
+        <div class="pv-row">
+          <span class="flow flow--down flow--lg"><span class="flow__i"><svg class="ic ic--sm" aria-hidden="true"><use href="icons/sprite.svg#arrow-down"/></svg></span><span class="flow__v">14.8<span class="flow__u">MiB/s</span></span></span>
+          <span class="flow flow--up flow--lg"><span class="flow__i"><svg class="ic ic--sm" aria-hidden="true"><use href="icons/sprite.svg#arrow-up"/></svg></span><span class="flow__v">12.7<span class="flow__u">MiB/s</span></span></span>
+          <span class="legend-key legend-key--down">下行</span><span class="legend-key legend-key--up">上行</span>
+        </div>
+        <svg class="chart" viewBox="0 0 300 48" preserveAspectRatio="none" style="height:48px" aria-hidden="true">
+          <line class="grid-l" x1="0" x2="300" y1="24" y2="24"/>
+          <path class="down-a" d="M0 30L30 26L60 28L90 18L120 22L150 12L180 20L210 16L240 24L270 14L300 18L300 48L0 48Z"/>
+          <path class="down-l" d="M0 30L30 26L60 28L90 18L120 22L150 12L180 20L210 16L240 24L270 14L300 18"/>
+          <path class="up-l" d="M0 38L30 34L60 36L90 30L120 33L150 28L180 31L210 27L240 34L270 30L300 32"/>
+        </svg>
+
+        <h3 class="pv-h">提示</h3>
+        <div class="pv-stack">
+          <div class="notice notice--bad"><svg class="ic" aria-hidden="true"><use href="icons/sprite.svg#wifi-off"/></svg><span>已离线 <b>12 分钟</b>，没有实时数据</span></div>
+          <div class="notice notice--warn"><svg class="ic" aria-hidden="true"><use href="icons/sprite.svg#triangle-alert"/></svg><span>6 台需处理</span></div>
+          <div class="notice notice--ok"><svg class="ic" aria-hidden="true"><use href="icons/sprite.svg#circle-check"/></svg><span>全部节点运行正常</span></div>
+          <div class="notice notice--maint"><svg class="ic" aria-hidden="true"><use href="icons/sprite.svg#wrench"/></svg><span>维护中</span></div>
+          <div class="banner"><svg class="ic" aria-hidden="true"><use href="icons/sprite.svg#triangle-alert"/></svg><span>暂时无法更新，显示的是 <b>2 分钟前</b> 的数据。正在重试。</span></div>
+        </div>
+
+        <h3 class="pv-h">节点卡片</h3>
+        <div class="pv-cards">
+          <a class="node-card surface" href="#" data-lv="warn">
+            <div class="node-card__id"><div class="node-card__h"><span class="cc">SG</span><b class="node-card__name">Kite sgp-pro 3</b><span class="state" data-s="online"><span class="dot" data-s="online"></span>在线</span></div>
+              <div class="node-card__meta"><span class="os">Debian 13 · kvm · amd64 · 4 核</span><span class="up">已运行 60 天</span></div></div>
+            <div class="node-card__meters">
+              <div class="meter-row"><div class="meter-row__h"><span class="l">CPU</span><span class="d">负载 0.82</span><span class="v">24%</span></div><span class="meter"><i style="width:24%"></i></span></div>
+              <div class="meter-row"><div class="meter-row__h"><span class="l">内存</span><span class="d">5.4 GiB / 7.6 GiB</span><span class="v lv-warn">71%</span></div><span class="meter"><i data-lv="warn" style="width:71%"></i></span></div>
+              <div class="meter-row"><div class="meter-row__h"><span class="l">磁盘</span><span class="v">33%</span></div><span class="meter"><i style="width:33%"></i></span></div>
+            </div>
+            <div class="node-card__net"><div class="node-card__rates">
+              <span class="flow flow--down"><span class="flow__i"><svg class="ic ic--sm" aria-hidden="true"><use href="icons/sprite.svg#arrow-down"/></svg></span><span class="flow__v">795<span class="flow__u">KiB/s</span></span></span>
+              <span class="flow flow--up"><span class="flow__i"><svg class="ic ic--sm" aria-hidden="true"><use href="icons/sprite.svg#arrow-up"/></svg></span><span class="flow__v">879<span class="flow__u">KiB/s</span></span></span>
+              <span class="axis-l">1 小时</span></div></div>
+            <div class="node-card__f"><span class="lv-warn"><svg class="ic ic--sm" aria-hidden="true"><use href="icons/sprite.svg#calendar-clock"/></svg>剩 4 天</span><span><svg class="ic ic--sm" aria-hidden="true"><use href="icons/sprite.svg#wallet"/></svg>US$41.98 / 季</span></div>
+          </a>
+          <a class="node-card surface" href="#" data-lv="bad">
+            <div class="node-card__id"><div class="node-card__h"><span class="cc">US</span><b class="node-card__name">Tern lax-mini</b><span class="state" data-s="offline"><span class="dot" data-s="offline"></span>离线</span></div>
+              <div class="node-card__meta"><span class="os">Alpine Linux v3.22 · kvm · arm64 · 2 核</span></div></div>
+            <div class="notice notice--bad"><svg class="ic" aria-hidden="true"><use href="icons/sprite.svg#wifi-off"/></svg><span>已离线 <b>12 分钟</b>，没有实时数据</span></div>
+            <div class="node-card__f"><span><svg class="ic ic--sm" aria-hidden="true"><use href="icons/sprite.svg#arrow-down-up"/></svg>645 GiB <span class="na">本周期</span></span></div>
+          </a>
+        </div>
+
+        <h3 class="pv-h">后台组件</h3>
+        <div class="tiles">
+          <a class="tile surface" href="#" data-lv="bad"><b class="tile__n">13</b><span class="tile__l">离线</span><span class="tile__note">从未上报 0</span><span class="tile__i"><svg class="ic" aria-hidden="true"><use href="icons/sprite.svg#server"/></svg></span></a>
+          <a class="tile surface" href="#" data-zero><b class="tile__n">0</b><span class="tile__l">触发中告警</span><span class="tile__i"><svg class="ic" aria-hidden="true"><use href="icons/sprite.svg#bell"/></svg></span></a>
+        </div>
+        <div class="pv-row" style="align-items:start">
+          <nav class="sidenav" aria-label="示例导航" style="width:220px"><div class="sidenav__g"><p>监控</p><a href="#" aria-current="page"><svg class="ic" aria-hidden="true"><use href="icons/sprite.svg#layout-dashboard"/></svg><span>总览</span></a><a href="#"><svg class="ic" aria-hidden="true"><use href="icons/sprite.svg#server"/></svg><span>节点</span></a></div></nav>
+          <div class="menu" style="position:static"><button type="button"><svg class="ic" aria-hidden="true"><use href="icons/sprite.svg#pencil"/></svg><span>编辑</span></button><hr><button type="button" data-danger><svg class="ic" aria-hidden="true"><use href="icons/sprite.svg#trash-2"/></svg><span>删除</span></button></div>
+        </div>
+        <div class="pv-stack surface" style="padding:var(--sp-7)">
+          <div class="field"><label class="field__l">节点名称</label><input class="input" value="Kite sgp-pro 3"></div>
+          <div class="field"><label class="field__l">节点名称</label><input class="input" aria-invalid="true" value=""><span class="field__e">请填写节点名称。</span></div>
+          <div class="form-row"><label class="field"><span class="field__l">付款周期</span><span class="select-wrap"><select class="select"><option>年</option></select><svg class="ic ic--sm" aria-hidden="true"><use href="icons/sprite.svg#chevron-down"/></svg></span></label><label class="field"><span class="field__l">币种</span><input class="input" disabled value="US$"></label></div>
+          <label class="switch"><span><span class="field__l">公开显示</span><span class="field__h">关闭后仅在管理后台可见</span></span><input type="checkbox" role="switch" checked></label>
+          <label class="switch"><span><span class="field__l">已出租</span><span class="field__h">与维护中互斥</span></span><input type="checkbox" role="switch" disabled></label>
+          <div class="tags"><span class="tag tag--rm">生产<button type="button" aria-label="移除标签 生产"><svg class="ic ic--sm" aria-hidden="true"><use href="icons/sprite.svg#x"/></svg></button></span></div>
+          <div class="bulkbar"><b>已选择 3 个节点</b><button type="button" class="btn">移动到…</button><button type="button" class="btn btn--ghost">清除选择</button></div>
+          <div class="pv-row"><button type="button" class="btn btn--danger">删除</button><p class="saved"><svg class="ic ic--sm" aria-hidden="true"><use href="icons/sprite.svg#circle-check"/></svg>已保存。</p></div>
+        </div>
+
+        <h3 class="pv-h">空状态</h3>
+        <div class="empty" style="padding:var(--sp-8) 0">
+          <div class="empty__icon"><svg class="ic" aria-hidden="true"><use href="icons/sprite.svg#wifi-off"/></svg></div>
+          <p class="empty__title">无法读取节点状态。</p>
+          <button type="button" class="btn"><svg class="ic" aria-hidden="true"><use href="icons/sprite.svg#refresh-cw"/></svg>重试</button>
+        </div>
+      </section>
+    </template>
+  </div>
+</body>
+</html>

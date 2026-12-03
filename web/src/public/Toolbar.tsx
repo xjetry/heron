@@ -7,11 +7,11 @@ import type { TagMatch } from "../lib/tags";
 import { STATUS_FILTERS, toggleRegion, type PublicFilters, type StatusFilter } from "./filters";
 import type { View } from "./prefs";
 
-// 工具栏：第一行是节点状态（全部、需处理、离线，有已出租节点时多一档已出租）、标签筛选（有标签时）与视图切换，
+// 工具栏：第一行是标题与筛选后的台数、节点状态（全部、需处理、离线，有已出租节点时多一档已出租）、标签筛选（有标签时）与视图切换，
 // 第二行是地区胶囊。各档状态的计数按搜索、地区与标签之后的范围算（filters.ts 的 statusCounts）；地区胶囊的计数按
 // 搜索、标签与状态之后的范围算，不看地区本身，访客先看到每个地区有多少台再选。
-export function Toolbar({ filters, onFilters, counts, rentedTier, regionScope, tags, modes, onMode, onTagMatch, view, onView }: {
-  filters: PublicFilters; onFilters: (next: PublicFilters) => void;
+export function Toolbar({ total, filters, onFilters, counts, rentedTier, regionScope, tags, modes, onMode, onTagMatch, view, onView }: {
+  total: number; filters: PublicFilters; onFilters: (next: PublicFilters) => void;
   counts: Readonly<Record<StatusFilter, number>>; rentedTier: boolean;
   regionScope: readonly PublicNode[]; tags: readonly FacetOption[];
   modes: Readonly<Record<Facet, FacetMode>>; onMode: (facet: Facet, mode: FacetMode) => void; onTagMatch: (match: TagMatch) => void;
@@ -19,6 +19,7 @@ export function Toolbar({ filters, onFilters, counts, rentedTier, regionScope, t
 }) {
   return (
     <div className="toolbar" data-part="toolbar">
+      <h2 className="toolbar-title">全部节点<span className="count">{total}</span></h2>
       {/* 计数写进可访问名称：读屏读到的是「离线 3」而不是拆开的两段。 */}
       <div className="seg" role="group" aria-label="节点状态">
         {STATUS_FILTERS.filter(({ value }) => value !== "rented" || rentedTier).map(({ value, label }) => (
@@ -34,8 +35,8 @@ export function Toolbar({ filters, onFilters, counts, rentedTier, regionScope, t
         </div>
       )}
       <div className="seg seg-icon" role="group" aria-label="视图">
-        <button type="button" aria-pressed={view === "cards"} aria-label="卡片" title="卡片" onClick={() => onView("cards")}><Glyph name="layout-grid" /></button>
-        <button type="button" aria-pressed={view === "list"} aria-label="列表" title="列表" onClick={() => onView("list")}><Glyph name="list" /></button>
+        <button type="button" aria-pressed={view === "cards"} title="卡片" onClick={() => onView("cards")}><Glyph name="layout-grid" /><span className="seg-label">卡片</span></button>
+        <button type="button" aria-pressed={view === "list"} title="列表" onClick={() => onView("list")}><Glyph name="list" /><span className="seg-label">列表</span></button>
       </div>
       <RegionChips filters={filters} onFilters={onFilters} scope={regionScope} />
     </div>

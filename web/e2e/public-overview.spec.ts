@@ -52,13 +52,14 @@ test("公开总览：总览带、筛选、分地区卡片、列表视图、过�
 
   // 总览带统计全部节点：维护中不算在线；离线提示写最久的离线时长，另计其余需处理的台数。
   const band = page.locator('[data-part="overview"]');
-  await expect(band.getByRole("img", { name: "2 台在线，共 5 台" })).toBeVisible();
+  await expect(band.locator(".headline")).toHaveText("2/ 5 台在线");
+  await expect(band.getByRole("img", { name: "在线 2，离线 1，维护中 1，从未上报 1，已出租 0" })).toBeVisible();
   await expect(band.getByRole("button", { name: "1 台离线，最久 2 小时" })).toBeVisible();
   await expect(band.getByText("tokyo-home", { exact: true })).toBeVisible();
   await expect(band.getByRole("button", { name: "另有 3 台需处理" })).toBeVisible();
 
   // 默认按地区分组：同在线数、同总数时按代码排，未知最后；组内需处理在前，离线最后。
-  await expect(page.locator(".region-head")).toHaveText(["HK香港1 在线 · 共 2", "JP日本1 在线 · 共 21 台离线", "未知0 在线 · 共 1"]);
+  await expect(page.locator(".region-head")).toHaveText(["HK香港1 / 2 在线", "JP日本1 / 2 在线1 台离线", "未知0 / 1 在线"]);
   const articles = page.getByRole("article");
   await expect(articles).toHaveCount(5);
   expect(await articles.evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")))).toEqual([nodes[3].name, "hk-edge", "tokyo-core", "tokyo-home", "等待首次接入"]);
@@ -83,7 +84,7 @@ test("公开总览：总览带、筛选、分地区卡片、列表视图、过�
   const statuses = page.getByRole("group", { name: "节点状态" });
   const status = (name: "全部" | "需处理" | "离线") => statuses.getByRole("button", { name: new RegExp(`^${name} \\d+$`) });
   await expect(statuses.getByRole("button")).toHaveText(["全部5", "需处理4", "离线1"]);
-  const regionGroup = page.getByRole("group", { name: "地区" });
+  const regionGroup = page.getByRole("group", { name: "地区", exact: true });
   expect(await regionGroup.getByRole("button").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")))).toEqual(["全部地区 5", "香港 2", "日本 2，1 离线", "未知 1"]);
   await regionGroup.getByRole("button", { name: /^日本 / }).click();
   await expect(articles).toHaveCount(2);
@@ -91,15 +92,15 @@ test("公开总览：总览带、筛选、分地区卡片、列表视图、过�
   await band.getByRole("button", { name: "1 台离线，最久 2 小时" }).click();
   await expect(status("离线")).toHaveAttribute("aria-pressed", "true");
   await expect(articles).toHaveCount(1);
-  await expect(articles.first().locator(".node-note")).toHaveText("没有实时数据");
+  await expect(articles.first().locator(".node-note")).toHaveText("已离线 2 小时，没有实时数据");
   await status("全部").click();
   await regionGroup.getByRole("button", { name: /^全部地区 / }).click();
   await expect(articles).toHaveCount(5);
 
-  // 卡片：三只仪表（CPU 带核心数，内存带总量，磁盘是最满盘使用率），双栈标记只画可用的族；页脚写费用与到期。
+  // 卡片：三行用量（CPU 带负载，内存带已用 / 总量，磁盘是最满盘使用率），双栈标记只画可用的族；页脚写费用与到期。
   const card = page.getByRole("article", { name: "tokyo-core" });
-  await expect(card.getByRole("img", { name: "CPU 72%，4 核" })).toBeVisible();
-  await expect(card.getByRole("img", { name: "内存 75%，4.0 GiB" })).toBeVisible();
+  await expect(card.getByRole("img", { name: "CPU 72%，负载 0.30" })).toBeVisible();
+  await expect(card.getByRole("img", { name: "内存 75%，3.0 GiB / 4.0 GiB" })).toBeVisible();
   await expect(card.getByRole("img", { name: "磁盘 60%" })).toBeVisible();
   await expect(card.getByText("US$12 / 月")).toBeVisible();
   await expect(card.getByText("剩 10 天")).toHaveAttribute("data-level", "attention");
@@ -110,7 +111,7 @@ test("公开总览：总览带、筛选、分地区卡片、列表视图、过�
   await expect(longCard.getByRole("group", { name: "公网出口" })).toHaveText("IPv4");
 
   // 浅色：访客切换压过站点的 dark。
-  await page.getByRole("button", { name: "明暗切换" }).click();
+  await page.getByRole("button", { name: /^明暗切换：/ }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await page.screenshot({ path: testInfo.outputPath("cards-light.png"), fullPage: true });
 
@@ -156,9 +157,9 @@ test("公开总览：总览带、筛选、分地区卡片、列表视图、过�
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   await page.screenshot({ path: testInfo.outputPath("list-mobile.png"), fullPage: true });
   await views.getByRole("button", { name: "卡片" }).click();
-  // 点仪表的位置：命中的是名称链接扩出来的点击区（盖在读数之上）。
+  // 点用量行的位置：命中的是名称链接扩出来的点击区（盖在读数之上）。
   await longCard.scrollIntoViewIfNeeded();
-  const gauges = await boxOf(longCard.locator(".gauges"));
+  const gauges = await boxOf(longCard.locator(".node-meters"));
   await page.mouse.click(gauges.x + gauges.width / 2, gauges.y + gauges.height / 2);
   await expect(page).toHaveURL(/\/nodes\/4$/);
 });

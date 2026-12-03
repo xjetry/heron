@@ -41,15 +41,16 @@ it("加载中画骨架；有数据后是总览带、工具栏与按地区分组�
   await act(async () => resolve?.(snapshot));
   await ready();
   expect(document.querySelector('[data-part="overview"]')).not.toBeNull();
-  expect(regionHeads()).toEqual(["JP日本1 在线 · 共 21 台离线", "HK香港1 在线 · 共 1", "未知0 在线 · 共 1"]);
+  expect(regionHeads()).toEqual(["JP日本1 / 2 在线1 台离线", "HK香港1 / 1 在线", "未知0 / 1 在线"]);
   expect(shown()).toEqual(["web-1", "db-1", "lab-1", "bare-1"]);
 });
 
-it("总览带统计全部节点：环图、离线提示与需处理提示；点提示等于选对应的状态档", async () => {
+it("总览带统计全部节点：状态构成、离线提示与需处理提示；点提示等于选对应的状态档", async () => {
   render();
   await ready();
   const band = document.querySelector('[data-part="overview"]') as HTMLElement;
-  expect(within(band).getByRole("img", { name: "2 台在线，共 4 台" })).toBeInTheDocument();
+  expect(within(band).getByRole("img", { name: "在线 2，离线 1，维护中 0，从未上报 1，已出租 0" })).toBeInTheDocument();
+  expect(band.querySelector(".headline")).toHaveTextContent("2/ 4 台在线");
   expect(within(band).getByText("共 4 台")).toBeInTheDocument();
   expect(within(band).getByText("db-1")).toBeInTheDocument();
   fireEvent.click(within(band).getByRole("button", { name: "1 台离线，最久 1 分钟" }));
@@ -60,6 +61,21 @@ it("总览带统计全部节点：环图、离线提示与需处理提示；点�
   expect(status("需处理")).toHaveAttribute("aria-pressed", "true");
   // 总览带不随筛选变化。
   expect(within(band).getByText("共 4 台")).toBeInTheDocument();
+});
+
+it("总览带的地区栏：点一个地区只看这个地区，再点取消；总览带本身不随筛选变化", async () => {
+  render();
+  await ready();
+  const rows = within(screen.getByRole("group", { name: "按地区筛选" })).getAllByRole("button");
+  expect(rows.map((b) => b.querySelector(".region-name")?.textContent)).toEqual(["日本", "香港", "未知"]);
+  expect(rows[0]).toHaveTextContent("1 / 2 在线1 离线");
+  fireEvent.click(rows[0]);
+  expect(rows[0]).toHaveAttribute("aria-pressed", "true");
+  expect(shown()).toEqual(["web-1", "db-1"]);
+  expect(region("日本")).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(rows[0]);
+  expect(rows[0]).toHaveAttribute("aria-pressed", "false");
+  expect(shown()).toEqual(["web-1", "db-1", "lab-1", "bare-1"]);
 });
 
 it("状态档带计数；需处理包含离线与从未上报，按在线需处理 → 其他 → 离线排", async () => {

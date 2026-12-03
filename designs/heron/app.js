@@ -1,5 +1,6 @@
 /*
- * Public overview prototype, round 2. Prototype-only; production must not import it.
+ * Public overview prototype, revision 3 (design language from designs/system).
+ * Prototype-only; production must not import it.
  * ?data=demo|worst|calm
  * ?state=ready|loading|empty|error|stale|no-match
  */
@@ -49,7 +50,6 @@
     return "剩 " + n.expires + " 天";
   }
   var STATE = { online: "在线", offline: "离线", never: "从未上报", maintenance: "维护中", rented: "已出租" };
-  var STATE_COLOR = { online: "var(--ok)", offline: "var(--bad)", maintenance: "var(--maint)", never: "var(--never)", rented: "var(--rented)" };
   function stateText(n) { return n.status === "offline" ? "离线 " + dur(n.seenAgo) : STATE[n.status]; }
 
   function reasons(n) {
@@ -105,17 +105,30 @@
     return c;
   }
 
-  // Chart primitives -------------------------------------------------------------
-  function ring(v, size, stroke, cls) {
-    var r = (size - stroke) / 2, c = 2 * Math.PI * r;
-    var lv = level(v);
-    var arc = v === null || v === undefined ? "" : '<circle class="v ' + lv + '" cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" stroke-width="' + stroke + '" stroke-dasharray="' + (Math.max(0.5, Math.min(100, v)) / 100 * c).toFixed(1) + " " + c.toFixed(1) + '"/>';
-    return '<div class="ring' + (cls ? " " + cls : "") + '"><svg viewBox="0 0 ' + size + " " + size + '" aria-hidden="true"><circle class="t" cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" stroke-width="' + stroke + '"/>' + arc + "</svg>" +
-      '<b class="' + (v === null || v === undefined ? "na" : lv) + '">' + pct(v) + "</b></div>";
+  var STATE_FILL = { online: "var(--ok)", offline: "var(--bad)", maintenance: "var(--maint)", never: "var(--idle)", rented: "var(--idle)" };
+  function lvAttr(v) { var l = level(v); return l === "lv-bad" ? "bad" : l === "lv-warn" ? "warn" : ""; }
+  function rateParts(n) {
+    if (n === null || n === undefined) return ["–", ""];
+    var s = bytes(n), i = s.lastIndexOf(" ");
+    return [s.slice(0, i), s.slice(i + 1) + "/s"];
   }
-  function gauge(label, ic, v, sub, size, stroke) {
-    return '<div class="gauge" role="img" aria-label="' + label + " " + pct(v) + (sub ? "，" + sub : "") + '">' + ring(v, size || 64, stroke || 7) +
-      '<span class="gauge__l">' + label + "</span>" + (sub ? '<span class="gauge__s">' + sub + "</span>" : "") + "</div>";
+  function flow(dir, n, cls) {
+    var p = rateParts(n);
+    return '<span class="flow flow--' + dir + (cls ? " " + cls : "") + '"><span class="flow__i">' + icon(dir === "down" ? "arrow-down" : "arrow-up", "ic--sm") + "</span>" +
+      '<span class="visually-hidden">' + (dir === "down" ? "下行" : "上行") + " </span>" +
+      '<span class="flow__v">' + p[0] + '<span class="flow__u">' + p[1] + "</span></span></span>";
+  }
+
+  // Chart primitives -------------------------------------------------------------
+  function meter(v, na) {
+    if (na || v === null || v === undefined) return '<span class="meter meter--na"><i></i></span>';
+    var l = lvAttr(v);
+    return '<span class="meter"><i' + (l ? ' data-lv="' + l + '"' : "") + ' style="width:' + Math.max(0, Math.min(100, v)).toFixed(1) + '%"></i></span>';
+  }
+  function meterRow(label, v, detail, na) {
+    var l = level(v);
+    return '<div class="meter-row" role="img" aria-label="' + label + " " + pct(v) + (detail ? "，" + detail : "") + '"><div class="meter-row__h" aria-hidden="true"><span class="l">' + label + "</span>" +
+      (detail ? '<span class="d">' + detail + "</span>" : "") + '<span class="v' + (v === null || v === undefined ? " na" : l ? " " + l : "") + '">' + pct(v) + "</span></div>" + meter(v, na) + "</div>";
   }
   function area(down, up, w, h, grid) {
     var max = 1;
@@ -137,35 +150,20 @@
     }
     var lines = grid ? [0.25, 0.5, 0.75].map(function (f) { return '<line class="grid-l" x1="0" x2="' + w + '" y1="' + (h * f).toFixed(1) + '" y2="' + (h * f).toFixed(1) + '"/>'; }).join("") : "";
     return '<svg class="chart" viewBox="0 0 ' + w + " " + h + '" preserveAspectRatio="none" aria-hidden="true" style="height:' + h + 'px">' + lines +
-      '<path class="down-a" d="' + path(down, true) + '"/><path class="down-l" d="' + path(down) + '"/>' + (up ? '<path class="up-l" d="' + path(up) + '"/>' : "") + "</svg>";
+      '<path class="down-a" d="' + path(down, true) + '"/>' +       '<path class="down-l" d="' + path(down) + '"/>' + (up ? '<path class="up-l" d="' + path(up) + '"/>' : "") + "</svg>";
   }
-  function donut(parts, total, size) {
-    var r = size / 2 - 9, c = 2 * Math.PI * r, off = 0;
-    var arcs = parts.filter(function (p) { return p.n > 0; }).map(function (p) {
-      var len = p.n / total * c;
-      var s = '<circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" fill="none" stroke="' + p.color + '" stroke-width="12" stroke-dasharray="' + Math.max(0, len - 1.5).toFixed(2) + " " + c.toFixed(2) + '" stroke-dashoffset="' + (-off).toFixed(2) + '"/>';
-      off += len;
-      return s;
-    }).join("");
-    return '<svg viewBox="0 0 ' + size + " " + size + '" aria-hidden="true"><circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" fill="none" stroke="var(--track)" stroke-width="12"/>' + arcs + "</svg>";
-  }
-  function hist(values) {
-    var bins = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-    values.forEach(function (v) { bins[Math.min(9, Math.floor(v / 10))]++; });
-    var max = Math.max.apply(null, bins.concat([1]));
-    return '<svg viewBox="0 0 100 44" preserveAspectRatio="none" aria-hidden="true">' + bins.map(function (b, i) {
-      var h = b ? Math.max(2, b / max * 42) : 1.5;
-      var cls = !b ? "empty" : i >= 9 ? "lv-bad" : i >= 7 ? "lv-warn" : "";
-      return '<rect x="' + (i * 10 + 0.8) + '" y="' + (44 - h) + '" width="8.4" height="' + h + '" rx="1" class="' + cls + '"/>';
-    }).join("") + "</svg>";
-  }
-  function bar(p, cls) { return '<span class="bar"><i class="' + (cls || "") + '" style="width:' + Math.max(0, Math.min(100, p)).toFixed(1) + '%"></i></span>'; }
 
-  // Fleet network history (5 minutes at 5 s), seeded so reviews match ---------------------
+  // Seeded data the fixtures do not carry: the fleet's 5-minute history and each node's upload series.
+  function seeded(seed) { var s = seed % 2147483647 || 7; return function () { s = (s * 16807) % 2147483647; return s / 2147483647; }; }
   function seedFleet() {
-    var rx = 0, tx = 0, s = 7;
-    nodes.forEach(function (n) { rx += n.rx || 0; tx += n.tx || 0; });
-    function r() { s = (s * 16807) % 2147483647; return s / 2147483647; }
+    var rx = 0, tx = 0, r = seeded(7);
+    nodes.forEach(function (n) {
+      rx += n.rx || 0; tx += n.tx || 0;
+      if (!n.sparkUp) {
+        var q = seeded(n.id * 31 + 3), ratio = n.rx ? n.tx / n.rx : 0.6;
+        n.sparkUp = n.spark.map(function (v) { return v === null ? null : Math.round(v * ratio * (0.7 + q() * 0.5)); });
+      }
+    });
     fleetNet.down = []; fleetNet.up = [];
     for (var i = 0; i < 60; i++) {
       fleetNet.down.push(rx * (0.78 + r() * 0.3 + (i > 38 && i < 44 ? 0.35 : 0)));
@@ -174,71 +172,63 @@
     fleetNet.down[59] = rx; fleetNet.up[59] = tx;
   }
 
-  // Overview band (shared by every direction) ---------------------------------------
-  function renderOverview() {
+  // Hero ------------------------------------------------------------------------------
+  function heroStatus() {
     var c = counts(nodes);
-    var parts = [
-      { k: "online", label: "在线", n: c.online, color: STATE_COLOR.online },
-      { k: "offline", label: "离线", n: c.offline, color: STATE_COLOR.offline },
-      { k: "maintenance", label: "维护中", n: c.maintenance, color: STATE_COLOR.maintenance },
-      { k: "never", label: "从未上报", n: c.never, color: STATE_COLOR.never },
-      { k: "rented", label: "已出租", n: c.rented, color: STATE_COLOR.rented }
-    ];
+    var parts = [["online", "在线"], ["offline", "离线"], ["maintenance", "维护中"], ["never", "从未上报"], ["rented", "已出租"]];
     var off = nodes.filter(function (n) { return n.status === "offline"; });
     var others = nodes.filter(function (n) { return n.status !== "offline" && attention(n); }).length;
     var verdict;
     if (off.length) {
       var longest = Math.max.apply(null, off.map(function (n) { return n.seenAgo; }));
       var names = off.slice().sort(function (a, b) { return b.seenAgo - a.seenAgo; }).slice(0, 3).map(function (n) { return esc(n.name); }).join("、") + (off.length > 3 ? " 等" : "");
-      verdict = '<div class="verdict">' + icon("triangle-alert") + '<div><button type="button" data-status-set="offline">' + off.length + " 台离线，最久 " + dur(longest) + "</button>" +
+      verdict = '<div class="notice notice--bad">' + icon("triangle-alert") + '<div class="verdict__body"><button type="button" data-status-set="offline">' + off.length + " 台离线，最久 " + dur(longest) + "</button>" +
         '<p class="verdict__names">' + names + "</p>" +
-        (others ? '<button type="button" class="verdict__more" data-status-set="attention">另有 ' + others + " 台需处理</button>" : "") + "</div></div>";
+        (others ? '<button type="button" class="more" data-status-set="attention">另有 ' + others + " 台需处理</button>" : "") + "</div></div>";
     } else if (others) {
-      verdict = '<p class="verdict">' + icon("triangle-alert") + '<span><button type="button" data-status-set="attention">' + others + " 台需处理</button></span></p>";
+      verdict = '<div class="notice notice--warn">' + icon("triangle-alert") + '<div class="verdict__body"><button type="button" data-status-set="attention">' + others + " 台需处理</button></div></div>";
     } else {
-      verdict = '<p class="verdict ok">' + icon("circle-check") + "<span>全部节点运行正常</span></p>";
+      verdict = '<p class="notice notice--ok">' + icon("circle-check") + "<span>全部节点运行正常</span></p>";
     }
-    var p1 = '<section class="panel" aria-labelledby="ov-status"><h2 class="panel__h" id="ov-status">' + icon("server") + '节点状态<span class="aside">共 ' + nodes.length + " 台</span></h2>" +
-      '<div class="donut-row"><div class="donut" role="img" aria-label="' + c.online + " 台在线，共 " + nodes.length + ' 台">' + donut(parts, nodes.length, 104) +
-      '<div class="donut__c"><b class="big">' + c.online + "</b><span>在线</span></div></div>" +
-      '<ul class="legend">' + parts.map(function (p) {
-        return '<li class="' + (p.n ? "" : "zero") + '"><span class="sw" style="background:' + p.color + '"></span>' + p.label + "<b>" + p.n + "</b></li>";
-      }).join("") + "</ul></div>" + verdict + "</section>";
-
-    var p2 = '<section class="panel" aria-labelledby="ov-net" id="ov-net-panel">' + netPanelInner() + "</section>";
-
-    var online = nodes.filter(function (n) { return n.status === "online"; });
-    function trio(label, ic, get) {
-      var vals = online.map(get).filter(function (v) { return v !== null; });
-      var avg = vals.length ? vals.reduce(function (a, b) { return a + b; }, 0) / vals.length : null;
-      var hot = vals.filter(function (v) { return v > 90; }).length;
-      return '<div class="hist" role="img" aria-label="' + label + " 平均 " + pct(avg) + "，" + hot + ' 台超过 90%"><div class="hist__h"><span>' + label + "</span><b>" + pct(avg) + "</b></div>" + hist(vals) +
-        '<div class="hist__f"><span>0</span><span>100%</span></div><p class="hist__n">' + (hot ? '<span class="lv-bad">' + hot + " 台 &gt; 90%</span>" : "无 &gt; 90%") + "</p></div>";
-    }
-    var p3 = '<section class="panel" aria-labelledby="ov-res"><h2 class="panel__h" id="ov-res">' + icon("gauge") + '资源分布<span class="aside">平均 · 节点数分布</span></h2>' +
-      '<div class="hist-trio fill">' + trio("CPU", "cpu", function (n) { return n.cpu; }) + trio("内存", "memory-stick", memPct) + trio("磁盘", "hard-drive", function (n) { return n.disk; }) + "</div></section>";
-
-    var total = 0;
+    return '<section class="hero__col" aria-labelledby="ov-status"><h2 class="section-h" id="ov-status">节点状态<span class="aside">共 ' + nodes.length + " 台</span></h2>" +
+      '<p class="headline"><b>' + c.online + "</b><span>/ " + nodes.length + " 台在线</span></p>" +
+      '<div class="stack" role="img" aria-label="' + parts.map(function (p) { return p[1] + " " + c[p[0]]; }).join("，") + '">' +
+      parts.filter(function (p) { return c[p[0]]; }).map(function (p) { return '<i style="flex:' + c[p[0]] + ";background:" + STATE_FILL[p[0]] + '"></i>'; }).join("") + "</div>" +
+      '<ul class="states">' + parts.map(function (p) {
+        return '<li class="' + (c[p[0]] ? "" : "zero") + '"><span class="dot" data-s="' + p[0] + '" aria-hidden="true"></span>' + p[1] + "<b>" + c[p[0]] + "</b></li>";
+      }).join("") + "</ul>" +
+      '<div class="verdict">' + verdict + "</div></section>";
+  }
+  function heroNet() {
+    var d = fleetNet.down, u = fleetNet.up, total = 0;
     nodes.forEach(function (n) { total += n.period || 0; });
-    var byRegion = regions(nodes).map(function (g) { var s = 0; g.nodes.forEach(function (n) { s += n.period || 0; }); return { name: g.name, v: s }; })
-      .sort(function (a, b) { return b.v - a.v; }).slice(0, 5);
-    var top = byRegion.length ? byRegion[0].v : 1;
-    var p4 = '<section class="panel" aria-labelledby="ov-traffic"><h2 class="panel__h" id="ov-traffic">' + icon("arrow-down-up") + '本周期流量<span class="aside">按地区</span></h2>' +
-      '<div><b class="big">' + bytes(total) + "</b></div>" +
-      '<ul class="bars fill">' + byRegion.map(function (r) { return "<li><span>" + esc(r.name) + "</span>" + bar(r.v / top * 100) + "<b>" + bytes(r.v) + "</b></li>"; }).join("") + "</ul></section>";
-
-    $("overview").innerHTML = p1 + p2 + p3 + p4;
+    var t = bytes(total), ti = t.lastIndexOf(" ");
+    return '<h2 class="section-h" id="ov-net">实时网络<span class="aside keys"><span class="legend-key legend-key--down">下行</span><span class="legend-key legend-key--up">上行</span></span></h2>' +
+      '<div class="net-stats">' +
+      '<div class="stat"><span class="l">下行速率</span>' + flow("down", d[d.length - 1], "flow--lg") + "</div>" +
+      '<div class="stat"><span class="l">上行速率</span>' + flow("up", u[u.length - 1], "flow--lg") + "</div>" +
+      '<div class="stat"><span class="l">本周期流量</span><span class="v">' + t.slice(0, ti) + "<small>" + t.slice(ti + 1) + "</small></span></div></div>" +
+      '<div class="net-chart">' + area(d, u, 400, 120, true) + '<div class="axis"><span>5 分钟前</span><span>现在</span></div></div>';
   }
-  function netPanelInner() {
-    var d = fleetNet.down, u = fleetNet.up;
-    var peak = Math.max.apply(null, d.concat(u));
-    return '<h2 class="panel__h" id="ov-net">' + icon("activity") + '实时网络<span class="aside">峰值 ' + rate(peak) + "</span></h2>" +
-      '<div class="rates"><span class="rate rate--down">' + icon("arrow-down") + "<b class=\"big\">" + rate(d[d.length - 1]) + "</b><span>下行</span></span>" +
-      '<span class="rate rate--up">' + icon("arrow-up") + "<b class=\"big\">" + rate(u[u.length - 1]) + "</b><span>上行</span></span></div>" +
-      '<div class="fill">' + area(d, u, 300, 92, true) + '</div><div class="axis-row"><span>5 分钟前</span><span>现在</span></div>';
+  function heroRegions() {
+    var all = regions(nodes), shown = all.slice(0, 6);
+    return '<section class="hero__col" aria-labelledby="ov-regions"><h2 class="section-h" id="ov-regions">地区<span class="aside">' + all.length + " 个</span></h2>" +
+      '<div class="regions" role="group" aria-label="按地区筛选">' + shown.map(function (g) {
+        var on = g.nodes.filter(function (n) { return n.status === "online"; }).length;
+        var off = g.nodes.filter(function (n) { return n.status === "offline"; }).length;
+        var rx = 0, tx = 0;
+        g.nodes.forEach(function (n) { rx += n.rx || 0; tx += n.tx || 0; });
+        return '<button type="button" data-region="' + g.code + '" aria-pressed="' + (ui.region === g.code) + '"><span class="dot" data-s="' + (off ? "offline" : "online") + '" aria-hidden="true"></span>' +
+          '<span class="nm">' + esc(g.name) + '</span><span class="on">' + on + " / " + g.nodes.length + " 在线" + (off ? '<span class="lv-bad">' + off + " 离线</span>" : "") + "</span>" +
+          '<span class="rates">' + flow("down", rx) + flow("up", tx) + "</span></button>";
+      }).join("") + "</div>" +
+      (all.length > shown.length ? '<p class="regions-more">另有 ' + (all.length - shown.length) + " 个地区</p>" : "") + "</section>";
+  }
+  function renderOverview() {
+    $("overview").innerHTML = heroStatus() + '<section class="hero__col" aria-labelledby="ov-net" id="ov-net-panel">' + heroNet() + "</section>" + heroRegions();
   }
 
-  // Shared bits --------------------------------------------------------------------
+  // Toolbar ------------------------------------------------------------------------------
   function statusSeg() {
     var att = nodes.filter(attention).length, off = nodes.filter(function (n) { return n.status === "offline"; }).length;
     return [["all", "全部", nodes.length], ["attention", "需处理", att], ["offline", "离线", off]].map(function (o) {
@@ -247,63 +237,74 @@
   }
   function regionChips() {
     var list = nodes.filter(function (n) { return matches(n, true); });
-    return '<button type="button" class="chip" data-region="" aria-pressed="' + (ui.region === "") + '">' + icon("earth") + '全部地区 <span class="n">' + list.length + "</span></button>" +
+    return '<button type="button" class="chip" data-region="" aria-pressed="' + (ui.region === "") + '">' + icon("earth", "ic--sm") + '全部地区 <span class="n">' + list.length + "</span></button>" +
       regions(nodes).map(function (g) {
         var n = g.nodes.filter(function (x) { return matches(x, true); }).length;
         var off = g.nodes.filter(function (x) { return x.status === "offline" && matches(x, true); }).length;
-        return '<button type="button" class="chip" data-region="' + g.code + '" aria-pressed="' + (ui.region === g.code) + '">' + esc(g.name) + ' <span class="n">' + n + "</span>" + (off && ui.status !== "offline" ? '<span class="bad">' + off + " 离线</span>" : "") + "</button>";
+        return '<button type="button" class="chip" data-region="' + g.code + '" aria-pressed="' + (ui.region === g.code) + '">' + esc(g.name) + ' <span class="n">' + n + "</span>" +
+          (off && ui.status !== "offline" ? '<span class="alert">' + off + " 离线</span>" : "") + "</button>";
       }).join("");
   }
   function nodeLink(n) { return "#node-" + n.id; }
 
-  // Direction A: cards ----------------------------------------------------------------
+  // Node card ----------------------------------------------------------------------------
+  function osLine(n) { return n.os ? esc(n.os.replace(/ GNU\/Linux/, "").replace(/ \(.*\)/, "")) + " · " + n.virt + " · " + n.arch + " · " + n.cores + " 核" : "未知系统"; }
   function card(n, grouped) {
-    var lv = cardLevel(n);
-    var live = n.status === "online";
-    var head = '<div class="card__id"><div class="card__h"><span class="dot" data-s="' + n.status + '" aria-hidden="true"></span><b title="' + esc(n.name) + '">' + esc(n.name) + "</b>" + (grouped ? "" : '<span class="cc">' + n.region + "</span>") +
-      (live ? '<span class="end">已运行 ' + uptime(n.uptime).replace(/ \d+ 小时$/, "") + "</span>" : '<span class="end st" data-s="' + n.status + '">' + stateText(n) + "</span>") + "</div>";
-    var meta = '<div class="card__meta"><span>' + (n.os ? esc(n.os.replace(/ GNU\/Linux/, "").replace(/ \(.*\)/, "")) + " · " + n.virt + " · " + n.arch : "未知系统") + "</span>" +
-      (n.ipv4 ? '<span class="pill">IPv4</span>' : "") + (n.ipv6 ? '<span class="pill">IPv6</span>' : "") + "</div></div>";
+    var lv = cardLevel(n), live = n.status === "online";
+    var head = '<div class="node-card__id"><div class="node-card__h">' + (grouped ? "" : '<span class="cc">' + n.region + "</span>") +
+      '<b class="node-card__name" title="' + esc(n.name) + '">' + esc(n.name) + "</b>" +
+      '<span class="state" data-s="' + n.status + '"><span class="dot" data-s="' + n.status + '" aria-hidden="true"></span>' + STATE[n.status] + "</span></div>" +
+      '<div class="node-card__meta"><span class="os">' + osLine(n) + "</span>" + (live ? '<span class="up">已运行 ' + uptime(n.uptime).replace(/ \d+ 小时$/, "") + "</span>" : "") + "</div></div>";
     var body;
+    var mem = memPct(n);
     if (live) {
-      body = '<div class="gauges">' + gauge("CPU", "cpu", n.cpu, n.cores + " 核") + gauge("内存", "memory-stick", memPct(n), bytes(n.memTotal)) + gauge("磁盘", "hard-drive", n.disk, "") + "</div>" +
-        '<div class="net"><div class="net__h"><span class="d">' + icon("arrow-down", "ic--sm") + rate(n.rx) + '</span><span class="u">' + icon("arrow-up", "ic--sm") + rate(n.tx) + '</span><span class="label">1 小时</span></div>' + area(n.spark, null, 280, 36) + "</div>";
+      body = '<div class="node-card__meters">' +
+        meterRow("CPU", n.cpu, n.load === null ? "" : "负载 " + n.load.toFixed(2)) +
+        meterRow("内存", mem, n.memUsed === null ? "" : bytes(n.memUsed) + " / " + bytes(n.memTotal)) +
+        meterRow("磁盘", n.disk, "") + "</div>" +
+        '<div class="node-card__net"><div class="node-card__rates">' + flow("down", n.rx) + flow("up", n.tx) + '<span class="axis-l">1 小时</span></div>' + area(n.spark, n.sparkUp, 300, 36) + "</div>";
     } else {
-      var note = n.status === "offline" ? "没有实时数据" : n.status === "never" ? "安装后尚未上报" : STATE[n.status];
-      body = '<div class="note" data-s="' + n.status + '">' + note + "</div>";
+      var note = n.status === "offline" ? '<div class="notice notice--bad">' + icon("wifi-off") + "<span>已离线 <b>" + dur(n.seenAgo) + "</b>，没有实时数据</span></div>"
+        : n.status === "never" ? '<div class="notice notice--idle">' + icon("circle-dashed") + "<span>安装后尚未上报</span></div>"
+        : n.status === "maintenance" ? '<div class="notice notice--maint">' + icon("wrench") + "<span>维护中</span></div>"
+        : '<div class="notice notice--idle">' + icon("key-round") + "<span>已出租</span></div>";
+      body = note + '<div class="node-card__meters">' + meterRow("CPU", null, n.cores ? n.cores + " 核" : "", true) + meterRow("内存", null, bytes(n.memTotal), true) + meterRow("磁盘", null, "", true) + "</div>";
     }
     var q = quotaPct(n);
-    var qcls = q === null ? "" : q >= 100 ? "lv-bad" : q >= 90 ? "lv-warn" : "";
-    var foot = '<div class="card__f">' +
-      (n.quota ? '<span class="quota">' + icon("arrow-down-up", "ic--sm") + bar(q, qcls) + '<span class="' + (qcls ? qcls + "-t" : "") + '">' + bytes(n.period) + " / " + bytes(n.quota) + "</span></span>"
-        : "<span>" + icon("arrow-down-up", "ic--sm") + bytes(n.period) + '<span class="na">本周期</span></span>') +
-      "<span" + (expLevel(n) ? ' class="' + expLevel(n) + '-t"' : "") + ">" + icon("calendar-clock", "ic--sm") + expText(n) + "</span>" +
+    var ql = q === null ? "" : q >= 100 ? "bad" : q >= 90 ? "warn" : "";
+    var foot = '<div class="node-card__f">' +
+      (n.quota ? '<span class="quota">' + icon("arrow-down-up", "ic--sm") + '<span class="meter"><i' + (ql ? ' data-lv="' + ql + '"' : "") + ' style="width:' + Math.min(100, q).toFixed(1) + '%"></i></span><span class="' + (ql ? "lv-" + ql : "") + '">' + bytes(n.period) + " / " + bytes(n.quota) + "</span></span>"
+        : "<span>" + icon("arrow-down-up", "ic--sm") + bytes(n.period) + ' <span class="na">本周期</span></span>') +
+      "<span" + (expLevel(n) ? ' class="' + expLevel(n) + '"' : "") + ">" + icon("calendar-clock", "ic--sm") + expText(n) + "</span>" +
       (n.cost ? "<span>" + icon("wallet", "ic--sm") + n.cost.currency + n.cost.amount + " / " + n.cost.cycle + "</span>" : "") + "</div>";
-    return '<a class="card" href="' + nodeLink(n) + '" data-id="' + n.id + '"' + (lv ? ' data-lv="' + lv + '"' : "") + ' data-part="node-card">' + head + meta + body + foot + "</a>";
+    return '<a class="node-card surface" href="' + nodeLink(n) + '" data-id="' + n.id + '"' + (lv ? ' data-lv="' + lv + '"' : "") + ' data-part="node-card">' + head + body + foot + "</a>";
   }
+
+  // List ----------------------------------------------------------------------------------
   function listTable(list) {
-    return '<div class="tbl-wrap"><table class="tbl" data-part="node-table"><thead><tr><th class="c-name">节点</th><th class="c-m">CPU</th><th class="c-m">内存</th><th class="c-m">磁盘</th><th class="c-net">网络 · 1 小时</th><th class="c-exp r">到期</th></tr></thead><tbody>' +
+    return '<div class="list surface"><div class="table-wrap"><table class="table" data-part="node-table"><thead><tr><th class="c-name">节点</th><th class="c-m">CPU</th><th class="c-m">内存</th><th class="c-m">磁盘</th><th class="c-net">网络 · 1 小时</th><th class="c-exp r">到期</th></tr></thead><tbody>' +
       list.map(function (n) {
         var live = n.status === "online";
-        function m(v, l) { return live ? '<div class="mbar">' + bar(v === null ? 0 : v, level(v)) + '<span data-l="' + l + '" class="' + (level(v) ? level(v) + "-t" : "") + '">' + pct(v) + "</span></div>" : '<span class="na">–</span>'; }
-        return '<tr data-id="' + n.id + '"><td class="c-name"><div class="nm"><span class="dot" data-s="' + n.status + '" aria-hidden="true"></span><a href="' + nodeLink(n) + '" title="' + esc(n.name) + '">' + esc(n.name) + '</a><span class="cc">' + n.region + "</span>" +
-          (live ? "" : '<span class="st" data-s="' + n.status + '">' + stateText(n) + "</span>") + "</div></td>" +
+        function m(v, l) { return live ? '<div class="mcell">' + meter(v) + '<span data-l="' + l + '" class="' + level(v) + '">' + pct(v) + "</span></div>" : '<span class="na">–</span>'; }
+        return '<tr data-id="' + n.id + '"><td class="c-name"><div class="nm"><span class="cc">' + n.region + '</span><a href="' + nodeLink(n) + '" title="' + esc(n.name) + '">' + esc(n.name) + "</a>" +
+          (live ? "" : '<span class="state" data-s="' + n.status + '"><span class="dot" data-s="' + n.status + '" aria-hidden="true"></span>' + stateText(n) + "</span>") + "</div></td>" +
           "<td>" + m(n.cpu, "CPU") + "</td><td>" + m(memPct(n), "内存") + "</td><td>" + m(n.disk, "磁盘") + "</td>" +
-          '<td class="c-net">' + (live ? '<div class="netcell"><span class="inline">' + icon("arrow-down", "ic--sm rate--down") + rate(n.rx) + " " + icon("arrow-up", "ic--sm rate--up") + rate(n.tx) + "</span>" + area(n.spark, null, 84, 24) + "</div>" : '<span class="na">–</span>') + "</td>" +
-          '<td class="c-exp r' + (expLevel(n) ? " " + expLevel(n) + "-t" : "") + '">' + (n.expires === null ? '<span class="na">–</span>' : expText(n)) + "</td></tr>";
-      }).join("") + "</tbody></table></div>";
+          '<td class="c-net">' + (live ? '<div class="netcell"><span class="flows">' + flow("down", n.rx) + flow("up", n.tx) + "</span>" + area(n.spark, n.sparkUp, 96, 24) + "</div>" : '<span class="na">–</span>') + "</td>" +
+          '<td class="c-exp r' + (expLevel(n) ? " " + expLevel(n) : "") + '">' + (n.expires === null ? '<span class="na">–</span>' : expText(n)) + "</td></tr>";
+      }).join("") + "</tbody></table></div></div>";
   }
   function renderCards(list) {
+    $("c-total").textContent = list.length;
     $("c-regions").innerHTML = regionChips();
     $("c-status").innerHTML = statusSeg();
-    $("c-view").innerHTML = '<button type="button" data-view="grid" aria-pressed="' + (ui.view === "grid") + '" aria-label="卡片">' + icon("layout-grid") + '</button><button type="button" data-view="list" aria-pressed="' + (ui.view === "list") + '" aria-label="列表">' + icon("list") + "</button>";
+    $("c-view").innerHTML = '<button type="button" data-view="grid" aria-pressed="' + (ui.view === "grid") + '">' + icon("layout-grid") + '<span>卡片</span></button><button type="button" data-view="list" aria-pressed="' + (ui.view === "list") + '">' + icon("list") + "<span>列表</span></button>";
     if (ui.view === "list") { $("c-body").innerHTML = list.length ? listTable(ordered(list)) : ""; return; }
     if (ui.region || ui.status !== "all" || ui.q) { $("c-body").innerHTML = '<div class="grid">' + ordered(list).map(function (n) { return card(n, false); }).join("") + "</div>"; return; }
     $("c-body").innerHTML = regions(list).map(function (g) {
       var on = g.nodes.filter(function (n) { return n.status === "online"; }).length;
       var off = g.nodes.filter(function (n) { return n.status === "offline"; }).length;
-      return '<h2 class="region-h"><span class="cc">' + g.code + "</span>" + esc(g.name) +  ' <span class="n">' + on + " 在线 · 共 " + g.nodes.length + "</span>" + (off ? '<span class="bad">' + off + " 台离线</span>" : "") + "</h2>" +
-        '<div class="grid">' + ordered(g.nodes).map(function (n) { return card(n, true); }).join("") + "</div>";
+      return '<section class="group"><h3 class="group-h"><span class="cc">' + g.code + "</span>" + esc(g.name) + ' <span class="n">' + on + " / " + g.nodes.length + " 在线</span>" + (off ? '<span class="lv-bad">' + off + " 台离线</span>" : "") + "</h3>" +
+        '<div class="grid">' + ordered(g.nodes).map(function (n) { return card(n, true); }).join("") + "</div></section>";
     }).join("");
   }
 
@@ -329,27 +330,26 @@
     }
   }
 
-  // Live: the fleet network chart advances every 5 s; nothing animates. ------------------
+  // Live: the fleet network panel advances every 5 s; nothing animates. ------------------
   function tick() {
     var d = fleetNet.down, u = fleetNet.up;
     d.push(d[d.length - 1] * (0.85 + Math.random() * 0.3)); d.shift();
     u.push(u[u.length - 1] * (0.85 + Math.random() * 0.3)); u.shift();
     var p = $("ov-net-panel");
-    if (p) p.innerHTML = netPanelInner();
+    if (p) p.innerHTML = heroNet();
   }
 
   // Events --------------------------------------------------------------------------------
   doc.addEventListener("click", function (e) {
     var t = e.target, b;
     if ((b = t.closest("[data-status-set]"))) { ui.status = b.getAttribute("data-status-set"); return render(); }
-    if ((b = t.closest("[data-region]"))) { ui.region = b.getAttribute("data-region"); return render(); }
+    if ((b = t.closest("[data-region]"))) { var r = b.getAttribute("data-region"); ui.region = b.closest("#overview") && ui.region === r ? "" : r; return render(); }
     if ((b = t.closest("[data-view]"))) { ui.view = b.getAttribute("data-view"); return render(); }
     if (t.closest("#clear-filters")) { ui.q = ""; ui.region = ""; ui.status = "all"; return render(); }
     if (t.closest("#theme-toggle")) {
       var cur = win.pfuiParams.get().theme;
       var next = cur === "system" ? "light" : cur === "light" ? "dark" : "system";
       win.pfuiParams.apply({ theme: next }, { updateUrl: true });
-      t.closest("#theme-toggle").setAttribute("aria-label", "明暗切换：" + { system: "跟随系统", light: "浅色", dark: "深色" }[next]);
       return;
     }
     if (t.closest("[data-retry]")) {
@@ -375,6 +375,8 @@
     $("live").toggleAttribute("data-stale", failing);
     $("live").toggleAttribute("data-wait", d.state === "loading");
     $("live").querySelector("span").textContent = failing ? "更新失败 · 正在重试" : d.state === "loading" ? "正在连接" : "实时 · 每 5 秒";
+    $("theme-toggle").setAttribute("aria-label", "明暗切换：" + { system: "跟随系统", light: "浅色", dark: "深色" }[d.theme]);
+    $("theme-icon").setAttribute("href", "icons/sprite.svg#" + { system: "monitor", light: "sun", dark: "moon" }[d.theme]);
     if (d.state === "no-match") ui.q = "不存在的节点";
     if (tickTimer) { win.clearInterval(tickTimer); tickTimer = null; }
     if (ready.hidden) { ["overview", "c-body"].forEach(function (id) { $(id).innerHTML = ""; }); return; }

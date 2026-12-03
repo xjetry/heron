@@ -22,7 +22,7 @@ it("顶栏只有标题链接、实时说明、GitHub 仓库、明暗切换与登
   expect(github).toHaveAttribute("target", "_blank");
   expect(github).toHaveAttribute("rel", "noreferrer");
   expect(within(header).getByText(`实时 · 每 ${POLL_MS / 1000} 秒`)).toBeInTheDocument();
-  expect(within(header).getByRole("button", { name: "明暗切换" })).toBeInTheDocument();
+  expect(within(header).getByRole("button", { name: /^明暗切换：/ })).toBeInTheDocument();
   expect(screen.queryByRole("navigation")).toBeNull();
   expect(screen.queryByRole("contentinfo")).toBeNull();
 });
@@ -30,7 +30,7 @@ it("顶栏只有标题链接、实时说明、GitHub 仓库、明暗切换与登
 it("访客点明暗切换：立即写 data-theme 并记到 localStorage，压过站点设置", async () => {
   renderWithService(PublicService, { getSite: async () => ({ theme: "dark" }) }, [{ path: "/", Component: PublicLayout }], "/");
   await waitFor(() => expect(document.documentElement.dataset.theme).toBe("dark"));
-  fireEvent.click(screen.getByRole("button", { name: "明暗切换" }));   // auto → light
+  fireEvent.click(screen.getByRole("button", { name: /^明暗切换：/ }));   // auto → light
   await waitFor(() => expect(document.documentElement.dataset.theme).toBe("light"));
   expect(localStorage.getItem(PUBLIC_SCHEME_KEY)).toBe("light");
 });

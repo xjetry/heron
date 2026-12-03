@@ -8,7 +8,7 @@ const ICON: Record<SchemeChoice, IconName> = { auto: "system", light: "sun", dar
 export function ThemeToggle({ choice, onChange }: { choice: SchemeChoice; onChange: (next: SchemeChoice) => void }) {
   const next = nextSchemeChoice(choice);
   return (
-    <button type="button" className="icon-button theme-toggle" aria-label="明暗切换" title={`当前：${SCHEME_LABEL[choice]}，点击切到${SCHEME_LABEL[next]}`} onClick={() => onChange(next)}>
+    <button type="button" className="icon-button theme-toggle" aria-label={`明暗切换：${SCHEME_LABEL[choice]}`} title={`当前：${SCHEME_LABEL[choice]}，点击切到${SCHEME_LABEL[next]}`} onClick={() => onChange(next)}>
       <Icon name={ICON[choice]} />
     </button>
   );

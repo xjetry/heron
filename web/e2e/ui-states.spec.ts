@@ -61,5 +61,5 @@ test("危险确认按钮悬停时保持危险色边框", async ({ page, browserN
   await page.getByRole("button", { name: `删除标签 ${tag}`, exact: true }).click();
   const confirm = page.getByRole("button", { name: `确认删除标签 ${tag}`, exact: true });
   await confirm.hover();
-  expect(await confirm.evaluate((el) => getComputedStyle(el).borderTopColor)).toBe(await tokenColor(page, "--bad"));
+  expect(await confirm.evaluate((el) => getComputedStyle(el).borderTopColor)).toBe(await tokenColor(page, "--bad-line"));
 });

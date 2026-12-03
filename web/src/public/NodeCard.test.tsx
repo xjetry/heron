@@ -24,7 +24,7 @@ const online: Init = {
   billing: { price: "12.50", currency: "USD", billingCycle: BillingCycle.MONTHLY, expiresOn: "2026-10-01", daysLeft: 4 },
 };
 
-it("在线卡片：名称链接到节点页；地区码、运行时长、系统行与备注；三只仪表、网络速率；页脚是配额、到期与费用", () => {
+it("在线卡片：名称链接到节点页；地区码、状态、运行时长、系统行与备注；三行用量、网络速率；页脚是配额、到期与费用", () => {
   const el = card(online);
   const c = within(el);
   expect(el).toHaveAttribute("data-part", "node-card");
@@ -32,12 +32,13 @@ it("在线卡片：名称链接到节点页；地区码、运行时长、系统�
   expect(c.getByRole("link", { name: "香港家宽" })).toHaveAttribute("href", "/nodes/1");
   expect(c.getByTitle("国家 / 地区 HK")).toBeInTheDocument();
   expect(c.getByText("已运行 1 天")).toBeInTheDocument();
-  expect(c.getByText("Debian 13 · kvm · amd64")).toBeInTheDocument();
+  expect(c.getByText("Debian 13 · kvm · amd64 · 2 核")).toBeInTheDocument();
+  expect(el.querySelector(".node-state")).toHaveTextContent("在线");
   expect(c.getByText("联通 4837")).toBeInTheDocument();
-  expect(c.getAllByRole("img").map((g) => g.getAttribute("aria-label")).filter((l) => l?.match(/^(CPU|内存|磁盘) /))).toEqual(["CPU 0.0%，2 核", "内存 0.0%，1.0 GiB", "磁盘 90%"]);
-  // 90% 是关注档（>90 才是严重），仪表的弧与读数同档上色。
+  expect(c.getAllByRole("img").map((g) => g.getAttribute("aria-label")).filter((l) => l?.match(/^(CPU|内存|磁盘) /))).toEqual(["CPU 0.0%", "内存 0.0%，0 B / 1.0 GiB", "磁盘 90%"]);
+  // 90% 是关注档（>90 才是严重），用量条与读数同档上色。
   expect(c.getByText("90%")).toHaveAttribute("data-level", "attention");
-  expect(el.querySelector(".node-net-head")).toHaveTextContent("0 B/s1.0 KiB/s5 分钟");
+  expect(el.querySelector(".node-net-head")).toHaveTextContent("下行 0B/s上行 1.0KiB/s5 分钟");
   expect(c.getByText("2.0 GiB / 4.0 GiB")).toBeInTheDocument();
   expect(c.getByText("剩 4 天").closest("[data-level]")).toHaveAttribute("data-level", "attention");
   expect(c.getByText("US$12.50 / 月")).toBeInTheDocument();
@@ -53,20 +54,28 @@ it("速率图只画收到的样本：没有样本时没有折线，有两个以�
   expect(card(online).querySelectorAll(".chart-down")).toHaveLength(0);
 });
 
-it("有样本时画折线", () => {
-  expect(card(online, { rates: [{ rx: 1, tx: 1 }, { rx: 2, tx: 1 }, { rx: null, tx: null }, { rx: 3, tx: 1 }] }).querySelectorAll(".chart-down")).toHaveLength(1);
+it("有样本时画下行与上行两条折线", () => {
+  const el = card(online, { rates: [{ rx: 1, tx: 1 }, { rx: 2, tx: 1 }, { rx: null, tx: null }, { rx: 3, tx: 1 }] });
+  expect(el.querySelectorAll(".chart-down")).toHaveLength(1);
+  expect(el.querySelectorAll(".chart-up")).toHaveLength(1);
+});
+
+it("CPU 行附负载，内存行附已用 / 总量", () => {
+  const el = card({ ...online, metrics: { ...online.metrics, load1: 0.5, memUsed: 512n * 1024n ** 2n } });
+  expect(within(el).getAllByRole("img").map((g) => g.getAttribute("aria-label")).filter((l) => l?.match(/^(CPU|内存) /))).toEqual(["CPU 0.0%，负载 0.50", "内存 50%，512 MiB / 1.0 GiB"]);
 });
 
 it.each([
-  [{ online: false, lastSeenAt: BigInt(NOW - 7200) }, "离线 2 小时", "没有实时数据", "critical"],
+  [{ online: false, lastSeenAt: BigInt(NOW - 7200) }, "离线", "已离线 2 小时，没有实时数据", "critical"],
   [{ online: false }, "从未上报", "安装后尚未上报", "attention"],
   [{ online: true, lastSeenAt: BigInt(NOW - 1), maintenance: true }, "维护中", "维护中", undefined],
   [{ online: true, lastSeenAt: BigInt(NOW - 1), rented: true }, "已出租", "已出租", undefined],
-] as const)("非在线节点不画读数（%o）：标题行写状态，读数的位置写说明", (init, state, note, level) => {
+] as const)("非在线节点不画读数（%o）：标题行写状态，读数上方写说明，用量行写破折号", (init, state, note, level) => {
   const el = card({ ...init, metrics: { cpuPct: 99 } });
-  expect(el.querySelector(".gauges")).toBeNull();
-  expect(el.querySelector(".node-card-end")).toHaveTextContent(state);
+  expect(el.querySelector(".node-state")).toHaveTextContent(state);
   expect(el.querySelector(".node-note")).toHaveTextContent(note);
+  expect(within(el).getByRole("img", { name: /^CPU / })).toHaveAccessibleName("CPU 无读数");
+  expect(el.querySelector(".node-net")).toBeNull();
   if (level) expect(el).toHaveAttribute("data-level", level);
   else expect(el).not.toHaveAttribute("data-level");
 });
