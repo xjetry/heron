@@ -1,4 +1,4 @@
-"""Classify content-inventory.json for the public overview prototype.
+"""Classify content-inventory.json for the public overview and admin prototypes.
 
 Rules, in order:
 1. data-* identifiers are machine identifiers.
@@ -6,6 +6,8 @@ Rules, in order:
    with the production file as evidence.
 3. Strings introduced by this exploration are agent-generated-task-copy and stay
    pending until the user approves the deliverable.
+   Admin strings that appear literally in production source (web/src, tests
+   excluded) are existing copy with that file as evidence.
 4. Everything else rendered from fixtures (names, tags, regions, readings,
    durations, prices) is a domain value of PublicNode, generated synthetically.
 
@@ -92,7 +94,6 @@ NEW = {
     "上行速率": "domain-field",
     "全部节点": "orientation",
     "按地区筛选": "user-action",
-    "实时网络下行上行": "domain-field",
 }
 NEW_PATTERNS = [
     (re.compile(r"^\d+ 离线$|^\d+ 在线 · 共 \d+$|^\d+ 台在线，共 \d+ 台$|^(节点状态)?共 \d+ 台$"), "state"),
@@ -111,6 +112,44 @@ NEW_PATTERNS = [
     (re.compile(r"^(CPU|内存|磁盘) –(，.+)?$|^已运行 \d+ (天|小时)$"), "domain-value"),
 ]
 
+ADMIN_NEW = {
+    "侧边栏": "navigation",
+    "状态：全部": "user-action",
+    "地区：全部": "user-action",
+    "标签：全部": "user-action",
+    "请填写节点名称。": "validation",
+}
+ADMIN_EXISTING = {
+    "明暗切换：浅色": ("user-action", "web/src/components/ThemeToggle.tsx (明暗切换 + current mode)"),
+    "明暗切换：深色": ("user-action", "web/src/components/ThemeToggle.tsx (明暗切换 + current mode)"),
+    "实时网络下行上行": ("domain-field", "web/src/public/OverviewBand.tsx (实时网络 heading; 下行 / 上行)"),
+    "排在公开页内置样式之后。只接受 CSS，不能含 </。": ("task-help", "web/src/pages/Appearance.tsx"),
+}
+ADMIN_EXISTING_PATTERNS = [
+    (re.compile(r"^已选择 \d+ 个节点$"), "state", "web/src/pages/Nodes.tsx (已选择 N 个节点)"),
+    (re.compile(r"^两个字母（ISO 3166-1），优先于查得值；留空用查得值：.+。$"), "task-help", "web/src/pages/NodeEditor.tsx"),
+]
+ADMIN_NEW_PATTERNS = [
+    (re.compile(r"^\d+ 个节点( · \d+ 个在线)?$"), "orientation"),
+    (re.compile(r"^低于 [\d.]+$|^(从未上报|已过期) \d+$"), "state"),
+    (re.compile(r"^不公开( · .*)?$"), "state"),
+]
+SOURCE_FILES = [
+    (p.relative_to(Path("../..")).as_posix(), p.read_text(encoding="utf-8"))
+    for p in sorted(Path("../../web/src").rglob("*.ts*"), key=lambda p: ("/gen/" in p.as_posix(), p.as_posix()))
+    if ".test." not in p.name
+]
+FIXTURES = Path("fixtures.js").read_text(encoding="utf-8")
+
+
+def source_evidence(text):
+    if len(text) < 2 or ('"' + text + '"') in FIXTURES:
+        return None
+    for name, body in SOURCE_FILES:
+        if text in body:
+            return name
+    return None
+
 
 def classify(item):
     text = item["text"]
@@ -120,11 +159,27 @@ def classify(item):
     if text in EXISTING:
         purpose, evidence = EXISTING[text]
         return purpose, "existing-approved-ui-copy", evidence
+    if text in ADMIN_EXISTING:
+        purpose, evidence = ADMIN_EXISTING[text]
+        return purpose, "existing-approved-ui-copy", evidence
+    for pattern, purpose, evidence in ADMIN_EXISTING_PATTERNS:
+        if pattern.search(text):
+            return purpose, "existing-approved-ui-copy", evidence
+    if text in ADMIN_NEW:
+        return ADMIN_NEW[text], "agent-generated-task-copy", None
+    for pattern, purpose in ADMIN_NEW_PATTERNS:
+        if pattern.search(text):
+            return purpose, "agent-generated-task-copy", None
     if text in NEW:
         return NEW[text], "agent-generated-task-copy", None
     for pattern, purpose in NEW_PATTERNS:
         if pattern.search(text):
             return purpose, "agent-generated-task-copy", None
+    if any("admin" in Path(c).name for c in item.get("captures", [])):
+        evidence = source_evidence(text)
+        if evidence and not re.fullmatch(r"[\d\s.,/:%]+|[A-Z]{2}|\d+ (天|小时前)|[KMGTP]?i?B(/s)?|logo", text):
+            return "task-help" if len(text) > 24 else "user-action", "existing-approved-ui-copy", evidence + " (literal match)"
+        return "domain-value", "production-domain", "Node / PublicNode fields (proto/heron/v1/*.proto); synthetic values from designs/heron/fixtures.js"
     return "domain-value", "production-domain", "PublicNode fields (proto/heron/v1/public.proto); synthetic values from designs/heron/fixtures.js"
 
 
@@ -139,6 +194,12 @@ def main():
         # Captures are local review artifacts; keep only their file names.
         item["captures"] = sorted({Path(c).name for c in item.get("captures", [])})
     data["capture"] = sorted({Path(c).name for c in data.get("capture", [])}) if isinstance(data.get("capture"), list) else data.get("capture")
+    if isinstance(data.get("capture"), dict):
+        data["capture"]["sources"] = sorted({Path(c).name for c in data["capture"].get("sources", [])})
+        for surface in data["capture"].get("surfaces", []):
+            if surface.get("source"):
+                surface["source"] = Path(surface["source"].replace("\\", "/")).name
+    data["briefSources"] = ["docs/ui/brief.md" for _ in data.get("briefSources", [])][:1]
     INVENTORY.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
 
 

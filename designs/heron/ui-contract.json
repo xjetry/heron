@@ -84,6 +84,95 @@
         ]
       },
       "status": "needs-review"
+    },
+    {
+      "id": "admin",
+      "contentProfile": "operational-strict",
+      "prototype": {
+        "entry": "admin.html",
+        "assetPath": "admin.html",
+        "files": [
+          "admin.html",
+          "tokens.css",
+          "components.css",
+          "admin.css",
+          "admin.js",
+          "fixtures.js",
+          "styles/params.js",
+          "assets/heron.svg",
+          "icons/sprite.svg",
+          "fonts/inter-latin-wght-normal.woff2",
+          "fonts/jetbrains-mono-latin-wght-normal.woff2"
+        ],
+        "states": [
+          "ready",
+          "loading",
+          "empty",
+          "error",
+          "stale"
+        ],
+        "stableIds": [
+          "login",
+          "login-form",
+          "shell",
+          "nav",
+          "crumb",
+          "open-search",
+          "theme-toggle",
+          "admin-main",
+          "page",
+          "nav-drawer",
+          "search-dialog",
+          "editor",
+          "row-menu"
+        ],
+        "fixtures": [
+          "demo",
+          "worst",
+          "calm"
+        ]
+      },
+      "production": {
+        "routeOrWindow": "/ (admin build): #/ 总览, #/nodes 节点, #/appearance 外观, /login",
+        "files": [
+          "web/src/components/Layout.tsx",
+          "web/src/components/QuickSearch.tsx",
+          "web/src/components/RowMenu.tsx",
+          "web/src/components/ThemeToggle.tsx",
+          "web/src/pages/Login.tsx",
+          "web/src/pages/Overview.tsx",
+          "web/src/pages/Nodes.tsx",
+          "web/src/pages/NodeEditor.tsx",
+          "web/src/pages/Appearance.tsx",
+          "web/src/admin.css",
+          "web/src/styles.css"
+        ],
+        "interfaces": [
+          "heron.v1.AdminService/Login",
+          "heron.v1.AdminService/BeginPasskeyLogin",
+          "heron.v1.AdminService/FinishPasskeyLogin",
+          "heron.v1.AdminService/ListNodes",
+          "heron.v1.AdminService/CreateNode",
+          "heron.v1.AdminService/UpdateNode",
+          "heron.v1.AdminService/BatchUpdateNodeTags",
+          "heron.v1.AdminService/DeleteNode",
+          "heron.v1.AdminService/RotateNodeToken",
+          "heron.v1.AdminService/ReorderNodes",
+          "heron.v1.AdminService/MoveNodes",
+          "heron.v1.AdminService/GetSettings",
+          "heron.v1.AdminService/UpdateSettings"
+        ],
+        "tests": [
+          "web/src/pages/*.test.tsx",
+          "web/src/components/*.test.tsx",
+          "web/e2e/admin-ui.spec.ts",
+          "web/e2e/admin-controls.spec.ts",
+          "web/e2e/admin-long-text.spec.ts",
+          "web/e2e/admin-node-facets.spec.ts",
+          "web/e2e/ui-states.spec.ts"
+        ]
+      },
+      "status": "needs-review"
     }
   ]
 }

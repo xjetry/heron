@@ -5,6 +5,11 @@
       "path": "index.html",
       "status": "needs-review",
       "approvalEvidence": null
+    },
+    {
+      "path": "admin.html",
+      "status": "needs-review",
+      "approvalEvidence": null
     }
   ]
 }

@@ -350,7 +350,6 @@
       var cur = win.pfuiParams.get().theme;
       var next = cur === "system" ? "light" : cur === "light" ? "dark" : "system";
       win.pfuiParams.apply({ theme: next }, { updateUrl: true });
-      t.closest("#theme-toggle").setAttribute("aria-label", "明暗切换：" + { system: "跟随系统", light: "浅色", dark: "深色" }[next]);
       return;
     }
     if (t.closest("[data-retry]")) {
@@ -376,6 +375,8 @@
     $("live").toggleAttribute("data-stale", failing);
     $("live").toggleAttribute("data-wait", d.state === "loading");
     $("live").querySelector("span").textContent = failing ? "更新失败 · 正在重试" : d.state === "loading" ? "正在连接" : "实时 · 每 5 秒";
+    $("theme-toggle").setAttribute("aria-label", "明暗切换：" + { system: "跟随系统", light: "浅色", dark: "深色" }[d.theme]);
+    $("theme-icon").setAttribute("href", "icons/sprite.svg#" + { system: "monitor", light: "sun", dark: "moon" }[d.theme]);
     if (d.state === "no-match") ui.q = "不存在的节点";
     if (tickTimer) { win.clearInterval(tickTimer); tickTimer = null; }
     if (ready.hidden) { ["overview", "c-body"].forEach(function (id) { $(id).innerHTML = ""; }); return; }

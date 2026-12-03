@@ -134,6 +134,26 @@
           </a>
         </div>
 
+        <h3 class="pv-h">后台组件</h3>
+        <div class="tiles">
+          <a class="tile surface" href="#" data-lv="bad"><b class="tile__n">13</b><span class="tile__l">离线</span><span class="tile__note">从未上报 0</span><span class="tile__i"><svg class="ic" aria-hidden="true"><use href="icons/sprite.svg#server"/></svg></span></a>
+          <a class="tile surface" href="#" data-zero><b class="tile__n">0</b><span class="tile__l">触发中告警</span><span class="tile__i"><svg class="ic" aria-hidden="true"><use href="icons/sprite.svg#bell"/></svg></span></a>
+        </div>
+        <div class="pv-row" style="align-items:start">
+          <nav class="sidenav" aria-label="示例导航" style="width:220px"><div class="sidenav__g"><p>监控</p><a href="#" aria-current="page"><svg class="ic" aria-hidden="true"><use href="icons/sprite.svg#layout-dashboard"/></svg><span>总览</span></a><a href="#"><svg class="ic" aria-hidden="true"><use href="icons/sprite.svg#server"/></svg><span>节点</span></a></div></nav>
+          <div class="menu" style="position:static"><button type="button"><svg class="ic" aria-hidden="true"><use href="icons/sprite.svg#pencil"/></svg><span>编辑</span></button><hr><button type="button" data-danger><svg class="ic" aria-hidden="true"><use href="icons/sprite.svg#trash-2"/></svg><span>删除</span></button></div>
+        </div>
+        <div class="pv-stack surface" style="padding:var(--sp-7)">
+          <div class="field"><label class="field__l">节点名称</label><input class="input" value="Kite sgp-pro 3"></div>
+          <div class="field"><label class="field__l">节点名称</label><input class="input" aria-invalid="true" value=""><span class="field__e">请填写节点名称。</span></div>
+          <div class="form-row"><label class="field"><span class="field__l">付款周期</span><span class="select-wrap"><select class="select"><option>年</option></select><svg class="ic ic--sm" aria-hidden="true"><use href="icons/sprite.svg#chevron-down"/></svg></span></label><label class="field"><span class="field__l">币种</span><input class="input" disabled value="US$"></label></div>
+          <label class="switch"><span><span class="field__l">公开显示</span><span class="field__h">关闭后仅在管理后台可见</span></span><input type="checkbox" role="switch" checked></label>
+          <label class="switch"><span><span class="field__l">已出租</span><span class="field__h">与维护中互斥</span></span><input type="checkbox" role="switch" disabled></label>
+          <div class="tags"><span class="tag tag--rm">生产<button type="button" aria-label="移除标签 生产"><svg class="ic ic--sm" aria-hidden="true"><use href="icons/sprite.svg#x"/></svg></button></span></div>
+          <div class="bulkbar"><b>已选择 3 个节点</b><button type="button" class="btn">移动到…</button><button type="button" class="btn btn--ghost">清除选择</button></div>
+          <div class="pv-row"><button type="button" class="btn btn--danger">删除</button><p class="saved"><svg class="ic ic--sm" aria-hidden="true"><use href="icons/sprite.svg#circle-check"/></svg>已保存。</p></div>
+        </div>
+
         <h3 class="pv-h">空状态</h3>
         <div class="empty" style="padding:var(--sp-8) 0">
           <div class="empty__icon"><svg class="ic" aria-hidden="true"><use href="icons/sprite.svg#wifi-off"/></svg></div>
