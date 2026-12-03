@@ -16,7 +16,7 @@ it("明暗切换保存在本机并在离开布局时恢复原页面配色", asyn
   document.documentElement.dataset.theme = "light";
   const { router } = renderWithAdmin({}, routes, "/");
   try {
-    const toggle = screen.getByRole("button", { name: "明暗切换" });
+    const toggle = screen.getByRole("button", { name: /^明暗切换：/ });
     fireEvent.click(toggle);
     fireEvent.click(toggle);
     expect(document.documentElement.dataset.theme).toBe("dark");
@@ -36,7 +36,7 @@ it("顶栏提供面包屑、公开页链接、GitHub 仓库、明暗切换与登
   expect(github).toHaveAttribute("href", "https://github.com/xjetry/heron");
   expect(github).toHaveAttribute("target", "_blank");
   expect(github).toHaveAttribute("rel", "noreferrer");
-  expect(within(topbar).getByRole("button", { name: "明暗切换" })).toBeInTheDocument();
+  expect(within(topbar).getByRole("button", { name: /^明暗切换：/ })).toBeInTheDocument();
   expect(within(topbar).getByRole("button", { name: "登出" })).toBeInTheDocument();
   expect(screen.queryByText("管理工作台")).toBeNull();
   expect(screen.queryByText("基础设施监控")).toBeNull();

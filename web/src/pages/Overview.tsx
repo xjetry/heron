@@ -44,7 +44,7 @@ export function Overview() {
       <ul className="attention" aria-label="需要处理">
         {cards.map((card) => (
           <li key={card.key} data-key={card.key} data-zero={card.count === 0 || undefined}>
-            <Link to={card.to}><strong className="num">{card.count === null ? "—" : card.count}</strong><span>{card.label}</span>{card.note && <small className="muted">{card.note}</small>}<span className="attention-icon"><Icon name={attentionIcons[card.key]} /></span></Link>
+            <Link to={card.to}><strong>{card.count === null ? "—" : card.count}</strong><span>{card.label}</span>{card.note && <small className="muted">{card.note}</small>}<span className="attention-icon"><Icon name={attentionIcons[card.key]} /></span></Link>
           </li>
         ))}
       </ul>

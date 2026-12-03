@@ -7,7 +7,7 @@ import { boxOf, expect, fulfillRpc, login, must, mustField, rpc, rpcRoute, test 
 async function setScheme(page: Page, want: 'light' | 'dark') {
   for (let i = 0; i < 3; i++) {
     if (await page.evaluate(() => document.documentElement.dataset.theme) === want) return;
-    await page.getByRole('button', { name: '明暗切换' }).click();
+    await page.getByRole('button', { name: /^明暗切换：/ }).click();
   }
   await expect(page.locator('html')).toHaveAttribute('data-theme', want);
 }

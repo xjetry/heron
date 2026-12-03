@@ -4,7 +4,8 @@ import { expect, it } from "vitest";
 import { SERIES_PALETTE, seriesColors } from "./seriesPalette";
 
 const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
-const statusColors = [...css.matchAll(/--status-[a-z]+:\s*(#[0-9a-f]{6});/g)].map((m) => m[1]);
+// 状态色写成 light-dark(浅色, 深色)；这里核对浅色值。
+const statusColors = [...css.matchAll(/--status-[a-z]+:\s*light-dark\((#[0-9a-f]{6}),/g)].map((m) => m[1]);
 const rgb = (hex: string): number[] => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 const distance = (a: string, b: string): number => Math.hypot(...rgb(a).map((v, i) => v - rgb(b)[i]));
 

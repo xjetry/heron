@@ -1,52 +1,62 @@
+import { Glyph } from "../components/Glyph";
+import { bytes, percent } from "../lib/format";
 import { usageLevel } from "../lib/status";
-import { percent } from "../lib/format";
 
-// 公开总览的几种图：环形仪表、状态环图、面积图、直方图、条。都是静态 SVG，不做动画；颜色只经 data-level 与 CSS token，
-// 不在这里写颜色值（站点自定义 CSS 也按 data-level 覆盖）。可访问名称由调用方给出，图形本身对读屏隐藏。
+// 公开总览的几种图形：用量条、带读数的用量行、速率、面积图。都是静态 SVG / 元素，不做动画；颜色只经 data-level、data-dir
+// 与 CSS token，不在这里写颜色值（站点自定义 CSS 也按这些属性覆盖）。可访问名称由调用方或这里的 sr-only 文字给出。
 
-// 环形仪表：value 缺失时只画轨道，中间写破折号。弧长按 0–100 截断；极小但非零的值至少画半个单位，免得看起来像缺失。
-export function Ring({ value, size = 64, stroke = 7 }: { value: number | undefined; size?: number; stroke?: number }) {
-  const r = (size - stroke) / 2;
-  const c = 2 * Math.PI * r;
-  const level = value === undefined ? undefined : usageLevel(value);
+// 「3.5 MiB」拆成数值与单位：单位小一号、次级颜色。没有空格的（「–」）整串当数值。
+function split(text: string): [string, string] {
+  const i = text.lastIndexOf(" ");
+  return i < 0 ? [text, ""] : [text.slice(0, i), text.slice(i + 1)];
+}
+
+export function Quantity({ text, className }: { text: string; className?: string }) {
+  const [value, unit] = split(text);
+  return <span className={className}>{value}{unit && <small>{unit}</small>}</span>;
+}
+
+// 速率：方向箭头（下行蓝、上行橙，不随主色）加数值。读屏读出「下行 3.5 MiB/s」。
+export function Flow({ dir, bps, large = false }: { dir: "down" | "up"; bps: number | bigint | undefined; large?: boolean }) {
+  const [value, unit] = bps === undefined ? ["–", ""] : split(bytes(bps));
   return (
-    <div className="ring" style={{ width: size, height: size }}>
-      <svg viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
-        <circle className="ring-track" cx={size / 2} cy={size / 2} r={r} strokeWidth={stroke} />
-        {value !== undefined && (
-          <circle className="ring-value" data-level={level} cx={size / 2} cy={size / 2} r={r} strokeWidth={stroke}
-            strokeDasharray={`${((Math.max(0.5, Math.min(100, value)) / 100) * c).toFixed(1)} ${c.toFixed(1)}`} />
-        )}
-      </svg>
-      <b className="ring-text" data-level={level}>{value === undefined ? "–" : percent(value)}</b>
+    <span className="flow" data-dir={dir} data-size={large ? "large" : undefined}>
+      <span className="flow-icon"><Glyph name={dir === "down" ? "arrow-down" : "arrow-up"} size={12} /></span>
+      <span className="sr-only">{dir === "down" ? "下行" : "上行"} </span>
+      <span className="flow-value">{value}{unit && <span className="flow-unit">{unit}/s</span>}</span>
+    </span>
+  );
+}
+
+// 水平条：value 是 0–100；level 缺省时用主色。value 缺失时只画轨道。
+export function Meter({ value, level }: { value: number | undefined; level?: string }) {
+  return (
+    <span className="meter" aria-hidden="true">
+      {value !== undefined && <i data-level={level} style={{ width: `${Math.max(0, Math.min(100, value)).toFixed(1)}%` }} />}
+    </span>
+  );
+}
+
+// 用量行：标签、可选的补充读数（负载、已用 / 总量）、百分比，下面一条用量条。live 为 false 时（离线等）百分比写破折号、
+// 条只剩轨道，补充读数照常写（核数、内存总量这类不随在线变化的事实）。整行一个可访问名称。
+export function MeterRow({ label, value, detail, live = true }: { label: string; value: number | undefined; detail?: string; live?: boolean }) {
+  const shown = live ? value : undefined;
+  const level = shown === undefined ? undefined : usageLevel(shown);
+  const tone = level === "neutral" ? undefined : level;
+  return (
+    <div className="meter-row" role="img" aria-label={`${label} ${shown === undefined ? "无读数" : percent(shown)}${detail ? `，${detail}` : ""}`}>
+      <div className="meter-row-head" aria-hidden="true">
+        <span className="meter-row-label">{label}</span>
+        {detail && <span className="meter-row-detail">{detail}</span>}
+        <span className="meter-row-value" data-level={tone} data-empty={shown === undefined || undefined}>{shown === undefined ? "–" : percent(shown)}</span>
+      </div>
+      <Meter value={shown} level={tone} />
     </div>
   );
 }
 
-export type DonutPart = { key: string; count: number };
-
-// 状态环图：分段按 parts 的顺序首尾相接，段间留 1.5 单位缝；颜色由 data-status 取状态色。total 为 0 时只有轨道。
-export function Donut({ parts, size = 96 }: { parts: readonly DonutPart[]; size?: number }) {
-  const total = parts.reduce((sum, p) => sum + p.count, 0);
-  const r = size / 2 - 8;
-  const c = 2 * Math.PI * r;
-  let offset = 0;
-  return (
-    <svg className="donut-chart" viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
-      <circle className="ring-track" cx={size / 2} cy={size / 2} r={r} strokeWidth={12} />
-      {total > 0 && parts.filter((p) => p.count > 0).map((p) => {
-        const len = (p.count / total) * c;
-        const seg = <circle key={p.key} className="donut-seg" data-status={p.key} cx={size / 2} cy={size / 2} r={r} strokeWidth={12}
-          strokeDasharray={`${Math.max(0, len - (parts.filter((x) => x.count > 0).length > 1 ? 1.5 : 0)).toFixed(2)} ${c.toFixed(2)}`} strokeDashoffset={(-offset).toFixed(2)} />;
-        offset += len;
-        return seg;
-      })}
-    </svg>
-  );
-}
-
-// 面积图：down 画成填充面积加实线，up（可选）画成虚线。null 是无读数，线在这里断开；纵轴按两组的最大值归一，没有刻度，
-// 读数由调用方写在图外。viewBox 固定宽度、按容器拉伸，线宽不随拉伸变粗。
+// 面积图：down 画成填充面积加实线，up（可选）画成实线；两条线按流量方向着色。null 是无读数，线在这里断开；纵轴按两组的
+// 最大值归一，没有刻度，读数由调用方写在图外。viewBox 固定宽度、按容器拉伸，线宽不随拉伸变粗。
 export function AreaChart({ down, up, height, grid = false }: { down: readonly (number | null)[]; up?: readonly (number | null)[]; height: number; grid?: boolean }) {
   const w = 300;
   const max = Math.max(1, ...down.filter(isNum), ...(up ?? []).filter(isNum));
@@ -72,26 +82,6 @@ export function AreaChart({ down, up, height, grid = false }: { down: readonly (
       {up && runs(up).map((r, i) => <path key={`u${i}`} className="chart-up" d={line(r)} />)}
     </svg>
   );
-}
-
-// 直方图：0–100% 分 10 档，按节点数画柱；70% 起的两档与 90% 起的一档按用量档位上色，与仪表的阈值相同（usageLevel）。
-export function Histogram({ values }: { values: readonly number[] }) {
-  const bins = Array<number>(10).fill(0);
-  for (const v of values) bins[Math.max(0, Math.min(9, Math.floor(v / 10)))]++;
-  const max = Math.max(1, ...bins);
-  return (
-    <svg className="histogram" viewBox="0 0 100 44" preserveAspectRatio="none" aria-hidden="true">
-      {bins.map((b, i) => {
-        const h = b ? Math.max(2, (b / max) * 42) : 1.5;
-        return <rect key={i} x={i * 10 + 0.8} y={44 - h} width="8.4" height={h} rx="1" data-empty={b === 0 || undefined} data-level={b ? usageLevel(i * 10 + 5) : undefined} />;
-      })}
-    </svg>
-  );
-}
-
-// 水平条：value 是 0–100；level 缺省时用主色。
-export function Meter({ value, level }: { value: number; level?: string }) {
-  return <span className="meter" aria-hidden="true"><i data-level={level} style={{ width: `${Math.max(0, Math.min(100, value)).toFixed(1)}%` }} /></span>;
 }
 
 function isNum(v: number | null | undefined): v is number {

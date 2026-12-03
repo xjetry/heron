@@ -23,7 +23,7 @@ test('公开页地区胶囊多选与家宽标签交集，标签匹配方式，�
   await expect(cards).toHaveCount(6);
   await expect(page.locator('.region-head')).toHaveCount(4);
   // 地区是常驻的胶囊行：逐个翻转，多选取并集；选了地区后卡片不再分组。
-  const regions = page.getByRole('group', { name: '地区' });
+  const regions = page.getByRole('group', { name: '地区', exact: true });
   const region = (name: string) => regions.getByRole('button', { name: new RegExp(`^${name} `) });
   expect(await regions.getByRole('button').evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')))).toEqual(['全部地区 6', '香港 2', '日本 2', '美国 1', '未知 1']);
   await region('香港').click();
