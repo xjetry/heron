@@ -83,7 +83,7 @@
           "web/e2e/region-filter.spec.ts"
         ]
       },
-      "status": "needs-review"
+      "status": "approved"
     },
     {
       "id": "admin",
@@ -172,7 +172,7 @@
           "web/e2e/ui-states.spec.ts"
         ]
       },
-      "status": "needs-review"
+      "status": "approved"
     }
   ]
 }
