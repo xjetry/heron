@@ -83,7 +83,7 @@
           "web/e2e/region-filter.spec.ts"
         ]
       },
-      "status": "approved"
+      "status": "implemented"
     },
     {
       "id": "admin",
@@ -172,7 +172,7 @@
           "web/e2e/ui-states.spec.ts"
         ]
       },
-      "status": "approved"
+      "status": "implemented"
     }
   ]
 }
