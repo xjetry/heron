@@ -1,6 +1,6 @@
 # Heron 设计基础 · 第 3 版
 
-状态：待评审（`design-review.json`）。本版替换公开总览第 2 版的视觉语言；后台原型（`designs/heron/admin.html`）沿用同一套基础。
+状态：已批准（2026-12-03，`design-review.json`）。本版替换公开总览第 2 版的视觉语言；后台原型（`designs/heron/admin.html`）沿用同一套基础。
 
 ## 来源与使用
 
