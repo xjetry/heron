@@ -8,10 +8,11 @@
     "ignore": []
   },
   "system": {
-    "source": "web/src/styles.css (production tokens, same names)",
-    "copiedOn": "2026-12-02",
+    "source": "designs/system (revision 3: tokens.css, components.css)",
+    "copiedOn": "2026-12-03",
     "files": [
-      "app.css"
+      "tokens.css",
+      "components.css"
     ]
   }
 }

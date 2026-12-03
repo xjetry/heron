@@ -1,0 +1,223 @@
+/*
+ * Heron design tokens, revision 3.
+ * Canonical source for the design projects under designs/. A deliverable that is
+ * reviewed or approved keeps a snapshot copy next to its own files (see
+ * foundations.md); production adopts the values in web/src/styles.css only after
+ * approval.
+ *
+ * Primitives live in the two theme blocks; components read only the semantic
+ * names. The site accent colour setting overrides --accent alone, so every
+ * accent-derived value is mixed from --accent rather than written out.
+ */
+
+@font-face { font-family: "Inter Variable"; font-style: normal; font-display: swap; font-weight: 100 900; src: url("fonts/inter-latin-wght-normal.woff2") format("woff2-variations"); }
+@font-face { font-family: "JetBrains Mono Variable"; font-style: normal; font-display: swap; font-weight: 100 800; src: url("fonts/jetbrains-mono-latin-wght-normal.woff2") format("woff2-variations"); }
+
+/* Scale ----------------------------------------------------------------------- */
+:root {
+  --font-ui: "Inter Variable", system-ui, -apple-system, "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, Menlo, Consolas, "PingFang SC", "Microsoft YaHei", monospace;
+
+  /* Type: nine sizes, three line heights, three weights (400 / 500 / 600). */
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-md: 13px;
+  --fs-base: 14px;
+  --fs-lg: 16px;
+  --fs-xl: 18px;
+  --fs-2xl: 24px;
+  --fs-3xl: 32px;
+  --fs-4xl: 48px;
+  --lh-tight: 1;
+  --lh-snug: 1.25;
+  --lh-base: 1.5;
+
+  /* Space: 2px steps below 8, 4px steps above. */
+  --sp-1: 2px;
+  --sp-2: 4px;
+  --sp-3: 6px;
+  --sp-4: 8px;
+  --sp-5: 12px;
+  --sp-6: 16px;
+  --sp-7: 20px;
+  --sp-8: 24px;
+  --sp-9: 32px;
+  --sp-10: 48px;
+
+  /* Shape by layer: overlay 20, page surface 16, panel or control inside it 10,
+     small control 6, tag 4, pills and meters full. Inner radius = outer - inset. */
+  --r-xs: 4px;
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 16px;
+  --r-xl: 20px;
+  --r-full: 999px;
+
+  /* Controls: one height everywhere; segmented items sit 3px inside it. */
+  --control: 36px;
+  --control-in: 30px;
+  --icon: 16px;
+  --icon-sm: 14px;
+  --icon-lg: 20px;
+  --meter: 6px;
+
+  /* Motion: press feedback and panel open only; data refresh never animates. */
+  --t-fast: 120ms;
+  --t: 200ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --page-max: 1520px;
+  --gutter: 24px;
+}
+
+/* Light ------------------------------------------------------------------------ */
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  /* Canvas and surfaces: a warm neutral page, white surfaces lifted by a hairline and a soft shadow. */
+  --bg: #f3f3ef;
+  --surface: #ffffff;
+  --surface-2: #f8f8f5;
+  --surface-3: #efefea;
+  --track: #e9e8e2;
+  --line: #e6e5df;
+  --line-2: #d8d6ce;
+  --control-line: #8d8b83;
+  /* Text */
+  --text: #15181a;
+  --text-2: #464a4e;
+  --text-3: #62666a;
+  /* Accent: interaction, selection and normal usage. Site setting overrides it. */
+  --accent: #0f6f78;
+  --on-accent: #ffffff;
+  /* Traffic direction: fixed, never follows the accent. */
+  --flow-down: #2468d4;
+  --flow-up: #e0571d;
+  /* States: a fill for dots and meters, an ink for text on surfaces, a soft background. */
+  --ok: #17995a;
+  --ok-ink: #0d7443;
+  --warn: #c08400;
+  --warn-ink: #8a5800;
+  --bad: #e0464b;
+  --bad-ink: #bd2329;
+  --maint: #7c5cd6;
+  --maint-ink: #6646c2;
+  --idle: #868a90;
+  --idle-ink: #62666a;
+  --elev-1: 0 0 0 1px var(--line), 0 1px 2px rgb(28 26 18 / 5%);
+  --elev-2: 0 0 0 1px var(--line), 0 12px 32px -14px rgb(28 26 18 / 22%), 0 2px 6px -2px rgb(28 26 18 / 8%);
+  --scrim: rgb(20 20 16 / 40%);
+}
+
+/* Dark ------------------------------------------------------------------------- */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #080b0d;
+  --surface: #0f1417;
+  --surface-2: #141a1e;
+  --surface-3: #1b2227;
+  --track: #222a30;
+  --line: #1e262b;
+  --line-2: #2a3439;
+  --control-line: #5f6b72;
+  --text: #e8eced;
+  --text-2: #abb4b8;
+  --text-3: #8b959b;
+  --accent: #4cc0c2;
+  --on-accent: #062021;
+  --flow-down: #4b8fec;
+  --flow-up: #f07a40;
+  --ok: #3dd08a;
+  --ok-ink: #5cdc9e;
+  --warn: #f2b33c;
+  --warn-ink: #f6c766;
+  --bad: #ff5f66;
+  --bad-ink: #ff8a8f;
+  --maint: #b39bff;
+  --maint-ink: #c3b0ff;
+  --idle: #5b656c;
+  --idle-ink: #9aa4aa;
+  --elev-1: 0 0 0 1px var(--line), 0 1px 2px rgb(0 0 0 / 40%);
+  --elev-2: 0 0 0 1px var(--line-2), 0 18px 44px -16px rgb(0 0 0 / 75%), 0 2px 8px -2px rgb(0 0 0 / 50%);
+  --scrim: rgb(0 0 0 / 62%);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #080b0d;
+    --surface: #0f1417;
+    --surface-2: #141a1e;
+    --surface-3: #1b2227;
+    --track: #222a30;
+    --line: #1e262b;
+    --line-2: #2a3439;
+    --control-line: #5f6b72;
+    --text: #e8eced;
+    --text-2: #abb4b8;
+    --text-3: #8b959b;
+    --accent: #4cc0c2;
+    --on-accent: #062021;
+    --flow-down: #4b8fec;
+    --flow-up: #f07a40;
+    --ok: #3dd08a;
+    --ok-ink: #5cdc9e;
+    --warn: #f2b33c;
+    --warn-ink: #f6c766;
+    --bad: #ff5f66;
+    --bad-ink: #ff8a8f;
+    --maint: #b39bff;
+    --maint-ink: #c3b0ff;
+    --idle: #5b656c;
+    --idle-ink: #9aa4aa;
+    --elev-1: 0 0 0 1px var(--line), 0 1px 2px rgb(0 0 0 / 40%);
+    --elev-2: 0 0 0 1px var(--line-2), 0 18px 44px -16px rgb(0 0 0 / 75%), 0 2px 8px -2px rgb(0 0 0 / 50%);
+    --scrim: rgb(0 0 0 / 62%);
+  }
+}
+
+/* Derived roles: mixed, so a site accent and both themes stay consistent. Declared on
+   every theme root because a custom property resolves var() where it is declared. */
+:root, [data-theme] {
+  --accent-hover: color-mix(in srgb, var(--accent) 86%, var(--text));
+  --accent-soft: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  --accent-line: color-mix(in srgb, var(--accent) 45%, var(--surface));
+  --ok-soft: color-mix(in srgb, var(--ok) 12%, var(--surface));
+  --warn-soft: color-mix(in srgb, var(--warn) 14%, var(--surface));
+  --warn-line: color-mix(in srgb, var(--warn) 45%, var(--surface));
+  --bad-soft: color-mix(in srgb, var(--bad) 11%, var(--surface));
+  --bad-line: color-mix(in srgb, var(--bad) 42%, var(--surface));
+  --maint-soft: color-mix(in srgb, var(--maint) 12%, var(--surface));
+  --flow-down-soft: color-mix(in srgb, var(--flow-down) 14%, transparent);
+  --flow-up-soft: color-mix(in srgb, var(--flow-up) 14%, transparent);
+  --hover: color-mix(in srgb, var(--text) 5%, transparent);
+  --press: color-mix(in srgb, var(--text) 9%, transparent);
+  --focus-ring: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
+}
+
+/* Base ------------------------------------------------------------------------- */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scrollbar-gutter: stable; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: var(--fs-base);
+  line-height: var(--lh-base);
+  font-feature-settings: "cv11";
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, p, ul, ol, figure, dl, dd { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+h1, h2, h3 { font-weight: 600; letter-spacing: -0.01em; text-wrap: balance; }
+a { color: inherit; text-decoration: none; }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+[hidden] { display: none !important; }
+.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 1ms !important; animation-duration: 1ms !important; }
+}

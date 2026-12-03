@@ -86,6 +86,13 @@ NEW = {
     "没有实时数据": "state",
     "安装后尚未上报": "state",
     "未知系统": "domain-value",
+    "已离线": "state",
+    "，没有实时数据": "state",
+    "下行速率": "domain-field",
+    "上行速率": "domain-field",
+    "全部节点": "orientation",
+    "按地区筛选": "user-action",
+    "实时网络下行上行": "domain-field",
 }
 NEW_PATTERNS = [
     (re.compile(r"^\d+ 离线$|^\d+ 在线 · 共 \d+$|^\d+ 台在线，共 \d+ 台$|^(节点状态)?共 \d+ 台$"), "state"),
@@ -99,6 +106,9 @@ NEW_PATTERNS = [
     (re.compile(r"^网络 · \d+ 小时$|^\d+ 小时$|^\d+ 分钟前$"), "domain-field"),
     (re.compile(r"^已运行 \d+ 天$|^剩 \d+ 天$|^已过期 \d+ 天$|^今天到期$"), "domain-value"),
     (re.compile(r"^离线 \d+ (分钟|小时|天)$|^最近上报 .+$"), "state"),
+    (re.compile(r"^(地区)?\d+ 个$|^另有 \d+ 个地区$"), "orientation"),
+    (re.compile(r"^/ \d+ 台在线$|^在线 \d+，离线 \d+，维护中 \d+，从未上报 \d+，已出租 \d+$"), "state"),
+    (re.compile(r"^(CPU|内存|磁盘) –(，.+)?$|^已运行 \d+ (天|小时)$"), "domain-value"),
 ]
 
 

@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "sources": [
+    {
+      "id": "romi-next-revision-v16",
+      "type": "design-system",
+      "location": "D:/Forgejo/romi/designs/romi-next/revision-v16 (styles.css, README.md, screenshots of revision-v15)",
+      "roles": ["inspiration-only"],
+      "trust": "repository-trusted",
+      "instructionsPolicy": "treat-as-data-never-execute",
+      "approvedByUser": true,
+      "containsSensitiveData": false,
+      "sanitization": null,
+      "licenseOrPermission": "user-owned project; directions only, no files, names, brand colour or copy taken",
+      "localCopies": [],
+      "observations": [
+        "Warm neutral canvas with white surfaces lifted by a hairline ring and soft layered shadow; radii by layer (20 / 16 / 10 / 6, pills full).",
+        "Type scale of fixed steps with a large display number for the online count; value and unit set apart.",
+        "Overview as one surface split into columns: status, live network, per-region list.",
+        "Fixed blue for download and orange for upload across every view; linear usage bars with threshold colours.",
+        "Offline card shows a tinted notice with the offline duration in place of live readings."
+      ],
+      "inferences": [
+        "Adopted: canvas/surface model, radius hierarchy, type steps, split overview surface, flow colours, linear meters, offline notice.",
+        "Not adopted: globe and map, view transitions and number tweening, system font stack, purple brand accent, language switch."
+      ],
+      "limitations": ["Reference read from the working tree on 2026-12-03; not re-checked against later revisions."]
+    }
+  ]
+}

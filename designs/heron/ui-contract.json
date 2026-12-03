@@ -10,7 +10,7 @@
     "inventory": "content-inventory.json",
     "approvedCopySources": []
   },
-  "designSources": null,
+  "designSources": "design-sources.json",
   "surfaces": [
     {
       "id": "public-overview",
@@ -20,6 +20,8 @@
         "assetPath": "index.html",
         "files": [
           "index.html",
+          "tokens.css",
+          "components.css",
           "app.css",
           "app.js",
           "fixtures.js",
@@ -81,7 +83,7 @@
           "web/e2e/region-filter.spec.ts"
         ]
       },
-      "status": "implemented"
+      "status": "needs-review"
     }
   ]
 }

@@ -1,0 +1,23 @@
+/* Layout of the system preview page only; every component comes from components.css. */
+.pv-head { max-width: 1520px; margin: 0 auto; padding: var(--sp-8) var(--gutter) var(--sp-6); display: grid; gap: var(--sp-4); }
+.pv-head h1 { display: flex; align-items: center; gap: var(--sp-4); font-size: var(--fs-2xl); }
+.pv-head p { color: var(--text-2); }
+.pv-head code { font-family: var(--font-mono); font-size: var(--fs-md); }
+.pv-cols { max-width: 1520px; margin: 0 auto; padding: 0 var(--gutter) var(--sp-10); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-7); }
+.pv-col { display: grid; align-content: start; gap: var(--sp-6); min-width: 0; padding: var(--sp-8); border-radius: var(--r-xl); background: var(--bg); color: var(--text); box-shadow: 0 0 0 1px var(--line-2); }
+.pv-theme { font-size: var(--fs-xl); }
+.pv-h { margin-top: var(--sp-5); padding-top: var(--sp-6); border-top: 1px solid var(--line); font-size: var(--fs-md); color: var(--text-2); }
+.pv-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-5); }
+.pv-stack { display: grid; gap: var(--sp-5); }
+.pv-swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: var(--sp-4); font-size: var(--fs-sm); }
+.pv-swatches span { display: grid; grid-template-columns: 24px 1fr; align-items: center; gap: var(--sp-4); }
+.pv-swatches span::before { content: ""; width: 24px; height: 24px; border-radius: var(--r-sm); background: var(--c); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 14%, transparent); }
+.pv-contrast { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+.pv-contrast th { text-align: left; font-weight: 500; color: var(--text-3); padding: var(--sp-2) 0; }
+.pv-contrast td { padding: var(--sp-2) 0; border-top: 1px solid var(--line); }
+.pv-contrast td.fail { color: var(--bad-ink); font-weight: 600; }
+.pv-type { display: grid; gap: var(--sp-3); }
+.pv-type small { font-size: var(--fs-xs); font-weight: 400; color: var(--text-3); letter-spacing: 0; margin-left: var(--sp-4); }
+.pv-shape { display: grid; place-items: center; width: 140px; height: 72px; font-size: var(--fs-sm); color: var(--text-3); }
+.pv-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: var(--sp-6); }
+@media (max-width: 1099px) { .pv-cols { grid-template-columns: 1fr; } }
