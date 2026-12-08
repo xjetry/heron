@@ -4,6 +4,7 @@ import { renderWithAdmin } from "../test/harness";
 import { AddressSource, type SaveProbeTaskRequest } from "../gen/heron/v1/admin_pb";
 import { AddressDetectionState, DnsRecordType, ProbeIpFamily, ProbeKind } from "../gen/heron/v1/types_pb";
 import { ProbeTasks } from "./ProbeTasks";
+import { chooseOption, openSelect, selectTrigger } from "../test/select";
 
 const routes = [{ path: "/probes", Component: ProbeTasks }];
 const available = (address: string) => ({ address, state: AddressDetectionState.AVAILABLE, source: AddressSource.DETECTED });
@@ -79,18 +80,18 @@ it("从节点出口地址快选目标：只列已就绪的地址，双栈拆成�
   renderWithAdmin({ listNodes: async () => nodes, listProbeTasks: async () => ({}) }, routes, "/probes");
   const form = await openCreate();
   const target = within(form).getByLabelText("目标");
-  const picker = () => within(form).getByLabelText("从节点地址填入");
-  expect(within(picker()).getAllByRole("option").map((option) => option.textContent)).toEqual([
-    "选择节点地址…", "东京 · IPv4 203.0.113.5", "东京 · IPv6 2001:db8::5", "首尔 · IPv6 2001:db8::7",
+  const picker = () => selectTrigger("从节点地址填入", within(form));
+  expect(picker()).toHaveTextContent("选择节点地址…");
+  const list = openSelect("从节点地址填入", within(form));
+  expect(within(list).getAllByRole("option").map((option) => option.textContent)).toEqual([
+    "东京 · IPv4 203.0.113.5", "东京 · IPv6 2001:db8::5", "首尔 · IPv6 2001:db8::7",
   ]);
-  const pick = (label: string) => {
-    const option = within(picker()).getByRole<HTMLOptionElement>("option", { name: label });
-    fireEvent.change(picker(), { target: { value: option.value } });
-  };
+  fireEvent.keyDown(list, { key: "Escape" });
+  const pick = (label: string) => chooseOption("从节点地址填入", label, within(form));
 
   pick("东京 · IPv6 2001:db8::5");
   expect(target).toHaveValue("2001:db8::5");
-  expect(picker()).toHaveValue("");
+  expect(picker()).toHaveTextContent("选择节点地址…");
 
   fireEvent.click(within(form).getByRole("radio", { name: "TCP" }));
   fireEvent.change(target, { target: { value: "example.com:8443" } });
@@ -119,5 +120,5 @@ it("从节点出口地址快选目标：只列已就绪的地址，双栈拆成�
 
   // DNS 的目标是名字，不提供地址快选。
   fireEvent.click(within(form).getByRole("radio", { name: "DNS" }));
-  expect(within(form).queryByLabelText("从节点地址填入")).toBeNull();
+  expect(within(form).queryByRole("button", { name: /^从节点地址填入/ })).toBeNull();
 });

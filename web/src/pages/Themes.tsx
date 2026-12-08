@@ -10,6 +10,7 @@ import { AdminService, type Theme } from "../gen/heron/v1/admin_pb";
 import { toBase64 } from "../lib/base64";
 import { bytes, dateTime } from "../lib/format";
 import { FileInput } from "../components/FileInput";
+import { Select, type SelectOption } from "../components/Select";
 import { EmptyState } from "../components/EmptyState";
 import { downloadText } from "../lib/download";
 import { buildThemeSkill, THEME_SKILL_FILENAME } from "../lib/themeSkill";
@@ -104,7 +105,7 @@ export function Themes() {
       setReading(false);
     }
   };
-  const purposeOptions = <><option value="">安装新主题或保留新版本</option>{targets.map((t) => <option key={t.id} value={t.id}>更新 {t.name}（{t.id}）：校验主题 id</option>)}</>;
+  const purposeOptions: SelectOption<string>[] = [{ value: "", label: "安装新主题或保留新版本" }, ...targets.map((t) => ({ value: t.id, label: `更新 ${t.name}（${t.id}）：校验主题 id` }))];
   return <section>
     {gate.banner}
     <PageHeader title="主题" />
@@ -137,9 +138,13 @@ export function Themes() {
       <p className="muted">仅公开仓库，最多列出最新 30 个 Release；Release 链接只查指定版本。必须选择作者上传的已构建 ZIP，不下载源码、不执行构建脚本。</p>
       {releases.data && (releases.data.releases.length === 0 ? <p>没有公开的 Release。可上传作者提供的已构建主题包。</p> : <>
         <div className="row">
-          <label>Release 版本<select value={tag} disabled={busy || releases.isPending} onChange={(e) => { setTag(e.target.value); setAssetId(""); }}><option value="">请选择版本</option>{releases.data.releases.map((r) => <option key={r.tag} value={r.tag}>{r.name || r.tag} ({r.tag}){r.prerelease ? " · 预发布" : ""}</option>)}</select></label>
-          <label>ZIP 资产<select value={assetId} disabled={!release || busy || releases.isPending} onChange={(e) => setAssetId(e.target.value)}><option value="">请选择资产</option>{release?.assets.map((a) => <option key={a.id.toString()} value={a.id.toString()} disabled={a.size > BigInt(maxPackageBytes)}>{a.name} · {bytes(a.size)}{a.size > BigInt(maxPackageBytes) ? " · 超过 8 MiB" : ""}</option>)}</select></label>
-          <label>GitHub 安装用途<select value={githubExpectId} disabled={busy} onChange={(e) => setGitHubExpectId(e.target.value)}>{purposeOptions}</select></label>
+          <Select label="Release 版本" caption="Release 版本" placeholder="请选择版本" value={tag} disabled={busy || releases.isPending}
+            options={releases.data.releases.map((r) => ({ value: r.tag, label: `${r.name || r.tag} (${r.tag})${r.prerelease ? " · 预发布" : ""}` }))}
+            onChange={(next) => { setTag(next); setAssetId(""); }} />
+          <Select label="ZIP 资产" caption="ZIP 资产" placeholder="请选择资产" value={assetId} disabled={!release || busy || releases.isPending}
+            options={(release?.assets ?? []).map((a) => ({ value: a.id.toString(), label: `${a.name} · ${bytes(a.size)}${a.size > BigInt(maxPackageBytes) ? " · 超过 8 MiB" : ""}`, disabled: a.size > BigInt(maxPackageBytes) }))}
+            onChange={setAssetId} />
+          <Select label="GitHub 安装用途" caption="GitHub 安装用途" value={githubExpectId} disabled={busy} options={purposeOptions} onChange={setGitHubExpectId} />
           <button type="button" disabled={!release || !asset || asset.size > BigInt(maxPackageBytes) || busy || releases.isPending} onClick={() => {
             if (release && asset) { setNotice(null); install.mutate({ repository: repository.trim(), tag: release.tag, assetId: asset.id, expectId: githubExpectId }); }
           }}>{install.isPending ? "安装中…" : "安装所选资产"}</button>
@@ -152,7 +157,7 @@ export function Themes() {
       <div className="row">
         <FileInput label="主题包（zip，至多 8 MiB）" caption="主题包（zip，至多 8 MiB）" inputRef={fileInput} accept=".zip,application/zip" disabled={busy} fileName={file?.name}
           onChange={(e) => { setFile(e.target.files?.[0] ?? null); setNotice(null); upload.reset(); }} />
-        <label>用途<select value={expectId} disabled={busy} onChange={(e) => setExpectId(e.target.value)}>{purposeOptions}</select></label>
+        <Select label="用途" caption="用途" value={expectId} disabled={busy} options={purposeOptions} onChange={setExpectId} />
         <button type="submit" disabled={!file || busy}>{reading || upload.isPending ? "上传中…" : "上传"}</button>
       </div>
       <p className="muted">上传须在 30 秒内传完（hub 的请求读取时限）：8 MiB 的包约需 3 Mbit/s 的上行。</p>

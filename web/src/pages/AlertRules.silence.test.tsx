@@ -2,6 +2,7 @@ import { expect, it, vi } from "vitest";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { AlertKind, SilenceKind, type SaveSilenceRequest } from "../gen/heron/v1/admin_pb";
 import { renderWithAdmin } from "../test/harness";
+import { selectValue } from "../test/select";
 import { AlertRules } from "./AlertRules";
 
 const now = 1700000037n;
@@ -29,11 +30,11 @@ it.each([
     fireEvent.click(screen.getByRole("button", { name: `静默 ${nodeName}` }));
     const form = within(screen.getByRole("form", { name: "新建维护静默" }));
     expect(form.getByLabelText("名称")).toHaveValue(expectedName);
-    expect(form.getByLabelText("规则")).toHaveValue("selected");
+    expect(selectValue("规则", form)).toBe("指定规则");
     expect(form.getByRole("group", { name: "指定规则" }).querySelector("input")).toBeChecked();
     expect(form.getByRole("radio", { name: "指定节点" })).toBeChecked();
     expect(form.getByRole("checkbox", { name: `${nodeName}（#1）` })).toBeChecked();
-    expect(form.getByLabelText("类型")).toHaveValue(String(SilenceKind.ONCE));
+    expect(selectValue("类型", form)).toBe("一次性");
     fireEvent.click(form.getByRole("button", { name: "创建" }));
     await act(async () => { await vi.advanceTimersByTimeAsync(100); });
     expect(saved).toHaveLength(1);

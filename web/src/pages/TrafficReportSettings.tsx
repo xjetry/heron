@@ -4,6 +4,7 @@ import { errorText } from "../api/auth";
 import { errorBanner, queryGate } from "../api/queryGate";
 import { SAVE_SETTINGS, useAdoptSavedSettings, useSettingsSaving } from "../api/saveSettings";
 import { Picks } from "../components/Picks";
+import { Select } from "../components/Select";
 import { AdminService, type NotifyChannel, type TrafficReport } from "../gen/heron/v1/admin_pb";
 import { MAX_NOTIFY_CHANNELS } from "../lib/alerts";
 
@@ -71,11 +72,7 @@ export function TrafficReportSettings({ channels, deleting }: { channels: Notify
             <label key={key}><input type="checkbox" checked={form[key]} onChange={(e) => edit({ [key]: e.target.checked })} />{label}</label>
           ))}
         </fieldset>
-        <label>投递时刻
-          <select value={form.hour} onChange={(e) => edit({ hour: Number(e.target.value) })}>
-            {HOURS.map((h) => <option key={h} value={h}>{String(h).padStart(2, "0")}:00</option>)}
-          </select>
-        </label>
+        <Select label="投递时刻" caption="投递时刻" value={String(form.hour)} options={HOURS.map((h) => ({ value: String(h), label: `${String(h).padStart(2, "0")}:00` }))} onChange={(next) => edit({ hour: Number(next) })} />
         {/* hub 按原始条数最多收 MAX_NOTIFY_CHANNELS 个；Picks 选满后禁用未选项，取消一个才能换选，不等提交被拒。 */}
         <Picks legend="接收渠道" max={MAX_NOTIFY_CHANNELS} items={channels} selected={new Set(selected)} onChange={(next) => edit({ channelIds: [...next] })} />
         <button type="submit">保存流量报告</button>

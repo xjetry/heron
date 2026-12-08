@@ -10,6 +10,7 @@ import { useLatestError } from "../api/useLatestError";
 import { useOrder } from "../api/useOrder";
 import { Drawer } from "../components/Modal";
 import { RowMenu } from "../components/RowMenu";
+import { Select } from "../components/Select";
 import { PageHeader } from "../components/PageHeader";
 import { assignmentValid, NodeAssignment, type NodeSelection } from "../components/NodeAssignment";
 import { AdminService, CertPinChangeSchema, SaveProbeTaskRequestSchema, type Node, type ProbeTaskDetail } from "../gen/heron/v1/admin_pb";
@@ -199,16 +200,13 @@ function ProbeTaskDrawer({ title, submitLabel, nodes, initial, pending, error, o
             <label>目标<input data-autofocus required maxLength={targetRule(draft.kind).maxLength} placeholder={targetRule(draft.kind).placeholder} value={draft.target}
               onChange={(e) => setDraft({ ...draft, target: e.target.value })} /></label>
             {familyApplies(draft.kind) && addresses.length > 0 && (
-              <select aria-label="从节点地址填入" value="" onChange={(e) => {
-                const picked = addresses.find((entry) => entry.key === e.target.value);
+              <Select label="从节点地址填入" placeholder="选择节点地址…" value="" options={addresses.map((entry) => ({ value: entry.key, label: entry.label }))} onChange={(next) => {
+                const picked = addresses.find((entry) => entry.key === next);
                 if (!picked) return;
                 // 显式地址族与地址不同族时换成地址的族：字面量目标与显式地址族冲突的任务 hub 必然拒绝。
                 const family = picked.v6 ? ProbeIpFamily.IPV6 : ProbeIpFamily.IPV4;
                 setDraft({ ...draft, target: targetWithAddress(draft.kind, draft.target, picked.address, picked.v6), ipFamily: draft.ipFamily === ProbeIpFamily.UNSPECIFIED ? draft.ipFamily : family });
-              }}>
-                <option value="">选择节点地址…</option>
-                {addresses.map((entry) => <option key={entry.key} value={entry.key}>{entry.label}</option>)}
-              </select>
+              }} />
             )}
             {familyApplies(draft.kind) ? (
               <div className="segmented" role="radiogroup" aria-label="地址族">

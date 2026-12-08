@@ -5,6 +5,7 @@ import { ConnectError, Code } from "@connectrpc/connect";
 import { AlertKind, ChannelKind, DeliveryFailure, ListAlertRulesResponseSchema, ListNodesResponseSchema, ListNotifyChannelsResponseSchema, type PreviewAlertNotificationRequest, type SaveAlertRuleRequest, type TestAlertNotificationRequest } from "../gen/heron/v1/admin_pb";
 import { renderWithAdmin, type AdminImpl } from "../test/harness";
 import { AlertRules } from "./AlertRules";
+import { chooseOption } from "../test/select";
 
 const nodes = create(ListNodesResponseSchema, { nodes: [{ id: 1n, name: "东京" }, { id: 2n, name: "法兰克福" }] });
 const channels = create(ListNotifyChannelsResponseSchema, { channels: [
@@ -36,8 +37,8 @@ it("按未保存的草稿、所选样例节点与阶段预览，逐渠道显示�
   });
   const form = await openEdit();
   fireEvent.change(form.getByLabelText("名称"), { target: { value: "离线（未保存）" } });
-  fireEvent.change(form.getByLabelText("样例节点"), { target: { value: "2" } });
-  fireEvent.change(form.getByLabelText("阶段"), { target: { value: "recovered" } });
+  chooseOption("样例节点", "法兰克福", form);
+  chooseOption("阶段", "恢复", form);
   fireEvent.click(form.getByRole("button", { name: "预览" }));
   const list = await form.findByRole("list", { name: "预览结果" });
   expect(previewed).toHaveLength(1);

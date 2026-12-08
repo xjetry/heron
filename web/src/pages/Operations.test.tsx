@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { OperationPrincipal, type ListOperationsRequest } from "../gen/heron/v1/admin_pb";
 import { renderWithAdmin, type AdminImpl } from "../test/harness";
+import { chooseOption } from "../test/select";
 import { Operations } from "./Operations";
 
 const routes = [{ path: "/operations", Component: Operations }];
@@ -44,7 +45,7 @@ it("按主体与动作筛选，条件写进地址并随请求发出", async () =
   const requests: ListOperationsRequest[] = [];
   const { router } = render({ listOperations: async (req) => { requests.push(req); return { operations: [] }; } });
   expect(await screen.findByText("暂无操作记录。")).toBeInTheDocument();
-  fireEvent.change(screen.getByLabelText("主体"), { target: { value: "system" } });
+  chooseOption("主体", "hub 自身");
   await waitFor(() => expect(requests.at(-1)?.principal).toBe(OperationPrincipal.SYSTEM));
   fireEvent.change(screen.getByLabelText("动作"), { target: { value: " auto_renew_node " } });
   fireEvent.click(screen.getByRole("button", { name: "筛选" }));

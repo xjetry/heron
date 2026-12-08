@@ -9,6 +9,7 @@ import { AlertEvents } from "./AlertEvents";
 import { EventFeed, useAlertEvents, filtersFromParams, paramsWithFilters, matchesFilters } from "../components/EventFeed";
 import { fillSegments } from "../test/fields";
 import { expectEmptyState } from "../test/empty";
+import { chooseOption, selectTrigger, selectValue } from "../test/select";
 
 const nodes = create(ListNodesResponseSchema, { nodes: [{ id: 1n, name: "东京" }, { id: 2n, name: "法兰克福" }] });
 const channels = create(ListNotifyChannelsResponseSchema, { channels: [{ id: 5n, name: "hook", kind: ChannelKind.WEBHOOK }] });
@@ -30,13 +31,13 @@ it("规则、变化与日期筛选只作用于已加载的行，筛空仍可加�
   }, "/events?transition=bogus");
   await screen.findByText("A 触发");
   expect(screen.getAllByRole("columnheader").map((c) => c.textContent)).toEqual(["时间", "节点", "规则", "变化", "观测值", "投递"]);
-  expect(screen.getByRole("combobox", { name: "变化" })).toHaveValue("");
-  fireEvent.change(screen.getByRole("combobox", { name: "规则" }), { target: { value: "1" } });
+  expect(selectValue("变化")).toBe("全部");
+  chooseOption("规则", "cpu（#1）");
   expect(router.state.location.search).toBe("?rule=1");
   expect(screen.getAllByRole("row")).toHaveLength(2);
   expect(within(screen.getAllByRole("row")[1]).getAllByRole("cell").map((c) => c.textContent)).toEqual([expect.any(String), "东京", "cpu（#1）", "触发A 触发", "96%", "未配置渠道"]);
   expect(screen.getByText("A 触发").tagName).toBe("SMALL");
-  fireEvent.change(screen.getByRole("combobox", { name: "变化" }), { target: { value: "recovered" } });
+  chooseOption("变化", "恢复");
   await expectEmptyState("已加载的 100 条里没有匹配的事件。", { region: "告警事件", status: true });
   expect(screen.getByRole("button", { name: "加载更早的事件" })).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "清除筛选" }));
@@ -74,7 +75,7 @@ it.each(["2025-03-09", "2025-11-02"])("本地日期 %s 包含整天，不包含�
 it("节点筛选保留客户端筛选，清除筛选同时清节点", async () => {
   const { router } = render({ listAlertEvents: async () => ({ events: [] }) }, "/events?rule=7&transition=firing&from=2025-01-01");
   await expectEmptyState("没有告警事件。", { region: "告警事件" });
-  fireEvent.change(screen.getByLabelText("节点"), { target: { value: "2" } });
+  chooseOption("节点", "法兰克福（#2）");
   await screen.findByText("没有告警事件。");
   expect(router.state.location.search).toBe("?rule=7&transition=firing&from=2025-01-01&node=2");
   fireEvent.click(screen.getByRole("button", { name: "清除筛选" }));
@@ -151,10 +152,9 @@ it("同名节点按 id 筛选第二个", async () => {
     listNodes: async () => create(ListNodesResponseSchema, { nodes: [{ id: 1n, name: "东京" }, { id: 11n, name: "东京" }] }),
     listAlertEvents: async (req) => { requests.push(req); return { events: [] }; },
   });
-  const select = await screen.findByLabelText("节点");
+  await screen.findByRole("button", { name: /^节点 / });
   // 带 id 时只命中第二项；名称不含 id 时两项同名，getBy 必须报多个。
-  const option = within(select).getByRole("option", { name: (n) => n === "东京（#11）" || n === "东京" });
-  fireEvent.change(select, { target: { value: (option as HTMLOptionElement).value } });
+  chooseOption("节点", /^东京(（#11）)?$/);
   await waitFor(() => expect(requests.at(-1)?.nodeId).toBe(11n));
 });
 
@@ -163,9 +163,8 @@ it("URL 里的节点筛选", async () => {
   const { router } = render({ listAlertEvents: async (req) => { requests.push(req); return { events: [] }; } }, "/events?node=2");
   await waitFor(() => expect(requests).toHaveLength(1));
   expect(requests[0].nodeId).toBe(2n);
-  const select = screen.getByLabelText("节点");
-  expect(select).toHaveValue("2");
-  fireEvent.change(select, { target: { value: "0" } });
+  expect(selectValue("节点")).toBe("法兰克福（#2）");
+  chooseOption("节点", "全部节点");
   await waitFor(() => expect(requests).toHaveLength(2));
   expect(requests[1].nodeId).toBe(0n);
   expect(router.state.location.search).toBe("");
@@ -334,14 +333,14 @@ it.each(["listNodes", "listAlertEvents", "listNotifyChannels"] as const)("%s 刷
 it("事件查询首次失败时区域内显示错误而外壳仍在", async () => {
   render({ listAlertEvents: async () => { throw new ConnectError("events unavailable", Code.Unavailable); } });
   expect(await screen.findByRole("alert")).toHaveTextContent("events unavailable");
-  expect(screen.getByLabelText("节点")).toBeInTheDocument();
+  expect(selectTrigger("节点")).toBeInTheDocument();
   expect(screen.queryByRole("table")).toBeNull();
 });
 
 it("节点列表首次失败显示整页错误", async () => {
   render({ listNodes: async () => { throw new ConnectError("nodes unavailable", Code.Unavailable); } });
   expect(await screen.findByRole("alert")).toHaveTextContent("nodes unavailable");
-  expect(screen.queryByLabelText("节点")).toBeNull();
+  expect(screen.queryByRole("button", { name: /^节点 / })).toBeNull();
   expect(screen.queryByRole("table")).toBeNull();
 });
 
@@ -356,12 +355,12 @@ it("切换筛选时挂起期间下拉保持挂载与焦点", async () => {
     return { events: [] };
   } });
   await screen.findByText("事件 200");
-  const select = screen.getByLabelText("节点");
+  const select = selectTrigger("节点");
   select.focus();
-  fireEvent.change(select, { target: { value: "2" } });
+  chooseOption("节点", "法兰克福（#2）");
   try {
     await waitFor(() => expect(requests.some((r) => r.nodeId === 2n)).toBe(true));
-    expect(screen.getByLabelText("节点")).toBe(select);
+    expect(selectTrigger("节点")).toBe(select);
     expect(document.activeElement).toBe(select);
   } finally { await act(async () => { release(); }); }
 });
@@ -372,12 +371,12 @@ it("筛到事件首次失败的节点后区域显示错误且能改回全部节�
     return { events: [event(200n)] };
   } });
   await screen.findByText("事件 200");
-  const select = screen.getByLabelText("节点");
-  fireEvent.change(select, { target: { value: "2" } });
+  const select = selectTrigger("节点");
+  chooseOption("节点", "法兰克福（#2）");
   expect(await screen.findByRole("alert")).toHaveTextContent("node 2 events unavailable");
-  expect(screen.getByLabelText("节点")).toBe(select);
+  expect(selectTrigger("节点")).toBe(select);
   expect(screen.queryByRole("table")).toBeNull();
-  fireEvent.change(select, { target: { value: "0" } });
+  chooseOption("节点", "全部节点");
   expect(await screen.findByText("事件 200")).toBeInTheDocument();
 });
 
@@ -464,7 +463,7 @@ it("筛选切换时挂起期间不残留旧节点的事件", async () => {
   await screen.findByText("事件 300");
   fireEvent.click(screen.getByRole("button", { name: "加载更早的事件" }));
   await screen.findByText("事件 199");
-  fireEvent.change(screen.getByLabelText("节点"), { target: { value: "2" } });
+  chooseOption("节点", "法兰克福（#2）");
   try {
     await waitFor(() => expect(requests).toHaveLength(3));
     expect(requests[2]).toMatchObject({ nodeId: 2n, beforeId: 0n });
