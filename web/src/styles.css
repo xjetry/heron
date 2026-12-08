@@ -1,4 +1,4 @@
-/* :root 统一颜色、字体、密度与形状 token（第 3 版设计规范，designs/system/tokens.css 的生产写法）；状态色与主色分离，
+/* :root 统一颜色、字体、密度与形状 token；状态色与主色分离，
    站点主色变化不改变状态含义，流量方向（下行蓝、上行橙）也不随主色变。
    明暗只经 color-scheme 切换：light-dark() 按元素的 color-scheme 取值，默认跟随系统；html 上的 data-theme 由
    下面两条规则压过系统设置。不要再按系统明暗的媒体查询改写变量，那会绕过 data-theme。

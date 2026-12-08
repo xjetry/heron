@@ -1,4 +1,4 @@
-/* 公开页的布局，对应 designs/heron 已批准的原型（第 3 版）。颜色、字号、间距与圆角都取 ../styles.css 的共用 token，这里不另设
+/* 公开页的布局。颜色、字号、间距与圆角都取 ../styles.css 的共用 token，这里不另设
    一套配色；站点设置的自定义 CSS 排在这之后，主色只覆盖 --accent。
    明暗仍只经 color-scheme 与 light-dark() 切换，不按系统明暗的媒体查询改写变量。 */
 .public-layout { min-height: 100dvh; background: var(--bg); color: var(--fg); font-size: var(--fs-base); line-height: 1.5; font-variant-numeric: tabular-nums; }

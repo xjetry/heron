@@ -53,7 +53,7 @@
 
 ## Approved terminology and content sources
 
-- Product/domain terminology source: production UI strings in `web/src/**` and `docs/ui/capabilities.md`
+- Product/domain terminology source: production UI strings in `web/src/**`
 - Explicit approved UI copy sources: none
 - Required legal/privacy/security copy sources: none
 

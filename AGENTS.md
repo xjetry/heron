@@ -6,11 +6,6 @@
 - UI surface: operational
 - Content profile: operational-strict
 - Durable product/UX constraints: `docs/product/constraints.md`
-- Current UI capability audit: `docs/ui/capabilities.md` when present
-- Design project: `designs/heron/`
-- Shared design foundations: reuse the existing system, otherwise `designs/system/`
-- Skill installation: project-local `.agents/skills/prototype-first-ui/` or the
-  host's project-local equivalent; never a global/home installation
 
 ## Commands
 
@@ -22,28 +17,6 @@ Linux commands run through the WSL runner on the maintainer's workstation; CI ru
 - Lint/typecheck: `make web-lint`
 - Test: `make web-test`; real-browser checks `make web-e2e`
 - Full CI: `make ci`
-
-## Prototype-first gate
-
-This gate applies to production UI changes. Standalone design systems and
-prototypes with no production change use their own checks without fabricated
-product routes or UI approval commits.
-
-- Every user-visible layout, copy, navigation, interaction, workflow, component
-  state, dialog, menu, or information-hierarchy change follows the
-  `prototype-first-ui` workflow.
-- During design review, modify only `designs/**` and `docs/ui/**` unless the user
-  explicitly changes a durable constraint.
-- Do not modify production UI or backend/native code before explicit approval of
-  the exact prototype deliverable.
-- Production code/runtime/tests are functional truth. Approved files under the
-  design project are visual and interaction truth. Explicitly approved copy is
-  content truth.
-- Keep design-only and production implementation commits separate.
-- Record explicit approval in `design-review.json` and set the matching
-  `ui-contract.json` surface status to `approved`; include all reviewed local
-  dependencies in its prototype mappings before implementation.
-- Build success alone is not UI completion; run and compare the real product.
 
 ## Content firewall
 
@@ -63,7 +36,7 @@ product routes or UI approval commits.
 
 ## Visual and interaction defaults
 
-- Reuse the approved design system and current product terminology. Components
+- Reuse the shared design tokens and current product terminology. Components
   use semantic tokens, never literal colors or one-off sizes.
 - Preserve keyboard, pointer, touch, context-menu, drag/drop, window, and native
   conventions that apply to the product and its platforms.
@@ -75,24 +48,4 @@ product routes or UI approval commits.
 - Controls respond on press. Nothing keyboard-triggered or used many times a day
   animates; other motion names its purpose, uses the project's motion tokens,
   eases out, stays interruptible and has a reduced-motion form.
-
-## Before asking for review
-
-- Render every affected state at the target sizes and themes.
-- Run `python <skill>/scripts/pfui.py check designs/<project>` and fix errors.
-- Score the critique rubric in the skill's `references/design-quality.md`; no
-  blockers may remain. Report what could not be verified.
-
-## Exceptions
-
-The prototype gate is not required for backend-only work, internal refactors with
-no user-visible effect, or tests/docs that do not change product experience.
-
-Defect repairs may go straight to production: the interface failing a standard
-it was already meant to meet, with one correct answer (contrast, overflow, a
-missing focus ring or accessible name, target size, reduced motion, layout
-shift, or drift from the approved prototype). Keep the diff minimal, commit it
-separately, list it in the report and update the prototype when the two would
-otherwise disagree. Anything with more than one right answer, any change of
-wording, and anything a user would experience differently is a design change
-and goes through the prototype.
+- Build success alone is not UI completion; run and verify the real product.
