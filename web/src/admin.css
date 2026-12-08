@@ -1,28 +1,8 @@
 /* 只由管理端入口加载。共享 token 的规则见 styles.css :root 注释；这里只有布局与管理端专有部件。 */
 .admin-shell { min-height: 100dvh; font-size: 14px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
 .admin-shell :is(input, textarea)::placeholder { color: var(--muted); opacity: .85; }
-/* 勾选与单选是 16px 方块：清掉基础 input 的 min-height（控件高 36px），否则单行表格的勾选列把行高撑到控件高度以上。
-   外观自绘（appearance: none），不用浏览器按系统主题画的方框：选中为强调色实底加白勾，半选（MixedCheckbox 的
-   indeterminate）为实底加一横，单选为圆环加实心点；语义、键盘与表单行为仍是原生的 input。开关（.switch-field 里的
-   input 与 input.switch）有自己的画法，排除在外——这里的 ::before 勾号会盖掉开关的圆钮。 */
-.admin-shell input:is([type="checkbox"], [type="radio"]) { width: 16px; height: 16px; min-height: 0; flex: none; }
-.admin-shell input:is([type="checkbox"], [type="radio"]):not(.switch, .switch-field input) {
-  appearance: none; display: inline-grid; place-content: center; margin: 0; padding: 0; border: 1px solid var(--control-line);
-  background: var(--card); cursor: pointer; vertical-align: middle;
-}
-.admin-shell input[type="checkbox"]:not(.switch, .switch-field input) { border-radius: 4px; }
-.admin-shell input[type="radio"] { border-radius: 50%; }
-.admin-shell input:is([type="checkbox"], [type="radio"]):not(.switch, .switch-field input):hover:not(:disabled) { border-color: var(--accent); }
-.admin-shell input[type="checkbox"]:not(.switch, .switch-field input):is(:checked, :indeterminate) { border-color: var(--accent); background: var(--accent); }
-.admin-shell input[type="checkbox"]:not(.switch, .switch-field input):checked::before { content: ""; width: 8px; height: 4px; border: solid var(--on-accent); border-width: 0 0 2px 2px; transform: translateY(-1px) rotate(-45deg); }
-.admin-shell input[type="checkbox"]:not(.switch, .switch-field input):indeterminate::before { content: ""; width: 8px; height: 2px; border-radius: 1px; background: var(--on-accent); }
-.admin-shell input[type="radio"]:checked { border-color: var(--accent); }
-.admin-shell input[type="radio"]:checked::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
-.admin-shell input:is([type="checkbox"], [type="radio"]):not(.switch, .switch-field input):disabled { opacity: 0.5; cursor: default; }
-/* 数字框不画浏览器自带的上下微调箭头（系统控件，外观随平台变），与其它输入框同一种外框；方向键照常增减。 */
-.admin-shell input[type="number"] { appearance: textfield; }
-.admin-shell input[type="number"]::-webkit-inner-spin-button, .admin-shell input[type="number"]::-webkit-outer-spin-button { appearance: none; margin: 0; }
-.admin-shell .skip-link { position: fixed; z-index: 50; top: -100px; left: 16px; display: inline-flex; align-items: center; height: var(--control-h); padding: 0 16px; border-radius: var(--radius-control); background: var(--card); box-shadow: var(--elev-2); }
+/* 勾选、单选与数字框的自绘外观在 styles.css，两端共用；这里只有管理端专有的开关（.switch-field、input.switch）。 */
+.admin-shell .skip-link { position: fixed; z-index: 50; top: -100px; left: 16px; display: inline-flex; align-items: center; height: var(--control-h); padding: 0 16px; border-radius: var(--radius-control); background: var(--card); box-shadow: var(--shadow-pop); }
 .admin-shell .skip-link:focus { top: 12px; }
 /* 外壳：侧栏直接放在页面底色上，用一条发丝线与工作区分开；工作区的内容放在表面上。 */
 .admin-sidebar { position: fixed; inset: 0 auto 0 0; width: 248px; display: flex; flex-direction: column; gap: 24px; padding: 16px 16px 24px; background: var(--bg); border-right: 1px solid var(--line); z-index: 20; overflow-y: auto; }
@@ -79,7 +59,7 @@
 .admin-shell table.nodes :is(th, td):last-child { padding-right: 20px; }
 .admin-shell table.nodes tbody tr:last-child td { border-bottom: 0; }
 .admin-shell table.nodes tbody tr:hover { background: var(--card-raised); }
-.admin-shell .tag { border: 0; border-radius: var(--r-xs); padding: 1px 6px; font-size: 11px; color: var(--muted); background: var(--card-hover); max-width: 100%; overflow-wrap: anywhere; }
+.admin-shell .tag { border: 0; border-radius: var(--radius-tag); padding: 1px 6px; font-size: 11px; color: var(--muted); background: var(--surface-2); max-width: 100%; overflow-wrap: anywhere; }
 .admin-shell .error[role="alert"] { padding: 10px 16px; border: 0; background: var(--bad-soft); box-shadow: inset 0 0 0 1px var(--bad-line); color: var(--fg); border-radius: var(--radius-control); font-size: 13px; }
 .admin-shell .picks { border-radius: var(--radius-control); font-size: 12px; }
 .admin-shell .secret { display: block; }
@@ -127,13 +107,13 @@ span.node-subtext { margin-right: 8px; }
 .node-address code { font-size: 11px; overflow-wrap: anywhere; }
 .address-state { color: var(--muted); font-size: 11px; }
 .address-state.failed { color: var(--warn-ink); }
-.address-source { color: var(--accent); font-size: 9px; border: 1px solid currentColor; border-radius: var(--r-xs); padding: 0 4px; flex: none; }
+.address-source { color: var(--accent); font-size: 9px; border: 1px solid currentColor; border-radius: var(--radius-tag); padding: 0 4px; flex: none; }
 .tag-management { margin-top: 24px; border-top: 1px solid var(--line); padding-top: 18px; }
 .tag-management summary { cursor: pointer; color: var(--muted); font-size: 12px; }
 /* 标签管理：每个标签一枚胶囊，删除默认弱化色。能悬停的设备上删除只在悬停或聚焦该标签时出现，整页不再平铺一排红字；
    触屏没有悬停，删除常显。:only-child 只命中未武装的首击按钮——ConfirmDelete 进入确认态后有确认、说明、取消三项，始终可见。 */
 .tag-management .tag-list { display: flex; flex-wrap: wrap; gap: 6px 8px; margin: 10px 0 0; padding: 0; list-style: none; font-size: 12px; }
-.tag-management .tag-list > li { display: inline-flex; align-items: center; gap: 6px; min-height: 26px; padding: 0 6px 0 10px; border: 0; border-radius: 999px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.tag-management .tag-list > li { display: inline-flex; align-items: center; gap: 6px; min-height: 26px; padding: 0 6px 0 10px; border: 0; border-radius: var(--radius-pill); background: var(--card); box-shadow: inset 0 0 0 1px var(--line-2); }
 .tag-management .tag-list .tag { padding: 0; border: 0; background: none; font-weight: 500; }
 .tag-management .tag-list .tag-delete > .link.danger { color: var(--muted); font-size: 11px; }
 .tag-management .tag-list .tag-delete > .link.danger:is(:hover, :focus-visible) { color: var(--bad-ink); }
@@ -144,7 +124,7 @@ span.node-subtext { margin-right: 8px; }
 .batch-tag-intent { min-width: 64px; color: var(--accent); font-size: 12px; }
 .batch-tag-add { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-top: 16px; }
 .batch-tag-add label { flex: 1; min-width: 160px; }
-.admin-modal { width: min(720px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); overflow: auto; border: 0; border-radius: var(--r-xl); padding: 0; color: var(--fg); background: var(--card); box-shadow: var(--elev-2); }
+.admin-modal { width: min(720px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); overflow: auto; overscroll-behavior: contain; border: 0; border-radius: var(--radius-card); padding: 0; color: var(--fg); background: var(--card); box-shadow: var(--shadow-pop); }
 .admin-modal::backdrop { background: var(--scrim); }
 .modal-header { padding: 20px 20px 16px; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--line); }
 .admin-shell .modal-header h2 { font-size: 16px; margin: 0 0 4px; overflow-wrap: anywhere; }
@@ -156,8 +136,9 @@ span.node-subtext { margin-right: 8px; }
 /* 开关：说明在左、开关在右；开关是 40×24 的胶囊，打开时主色。 */
 .admin-shell .switch-field { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 16px; border: 0; border-radius: var(--radius-control); background: var(--card-raised); }
 .switch-field small { display: block; font-size: 12px; font-weight: 400; color: var(--faint); margin-top: 2px; }
-.admin-shell .switch-field input { appearance: none; flex: none; width: 40px; height: 24px; min-height: 0; border: 0; border-radius: 999px; padding: 3px; background: var(--control-line); cursor: pointer; transition: background-color var(--t-fast) var(--ease-out); }
-.switch-field input::before { content: ""; display: block; height: 18px; width: 18px; background: #fff; border-radius: 50%; box-shadow: 0 1px 2px rgb(0 0 0 / 25%); transition: transform var(--t-fast) var(--ease-out); }
+.admin-shell .switch-field input { appearance: none; flex: none; width: 40px; height: 24px; min-height: 0; border: 0; border-radius: var(--radius-pill); padding: 3px; background: var(--control-line); cursor: pointer; transition: background-color var(--t-fast) var(--ease); }
+.switch-field input::before { content: ""; display: block; height: 18px; width: 18px; background: var(--knob); border-radius: 50%; box-shadow: var(--shadow-knob); transition: transform var(--t-fast) var(--ease); }
+.admin-shell .switch-field input:disabled { opacity: .5; cursor: default; }
 .admin-shell .switch-field input:checked { background: var(--accent); }
 .switch-field input:checked::before { transform: translateX(16px); }
 .admin-shell .billing-edit { min-width: 0; gap: 18px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -168,7 +149,7 @@ span.node-subtext { margin-right: 8px; }
 .address-diagnostics { background: var(--card-raised); border: 0; padding: 14px 16px; border-radius: var(--radius-control); margin-bottom: 18px; }
 .address-diagnostics .node-address { flex-wrap: wrap; }
 .address-diagnostics .node-address .address-since { color: var(--muted); font-size: 10px; margin-left: auto; }
-.admin-shell .navigation-drawer { margin: 0; width: min(300px, 88vw); height: 100dvh; max-height: 100dvh; border-radius: 0 var(--r-xl) var(--r-xl) 0; background: var(--bg); animation: drawer-in-left 200ms var(--ease-out); }
+.admin-shell .navigation-drawer { margin: 0; width: min(300px, 88vw); height: 100dvh; max-height: 100dvh; border-radius: 0 var(--radius-card) var(--radius-card) 0; background: var(--bg); animation: drawer-in-left var(--t-med) var(--ease); }
 .navigation-drawer .panel-nav { padding: 0 16px 24px; }
 @keyframes drawer-in-left { from { translate: -24px 0; opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .admin-shell *, .admin-shell *::before { animation: none !important; transition: none !important; } }
@@ -204,7 +185,7 @@ span.node-subtext { margin-right: 8px; }
 }
 
 /* 抽屉：固定右侧 480px，整高；与 .admin-modal 同一个 dialog 原语，只差布局。 */
-.drawer { position: fixed; inset: 0 0 0 auto; margin: 0; width: min(560px, 100vw); max-width: none; height: 100dvh; max-height: 100dvh; display: flex; flex-direction: column; padding: 0; border: 0; border-radius: var(--r-xl) 0 0 var(--r-xl); color: var(--fg); background: var(--card); box-shadow: var(--elev-2); animation: drawer-in 200ms var(--ease-out); }
+.drawer { position: fixed; inset: 0 0 0 auto; margin: 0; width: min(560px, 100vw); max-width: none; height: 100dvh; max-height: 100dvh; display: flex; flex-direction: column; padding: 0; border: 0; border-radius: var(--radius-card) 0 0 var(--radius-card); color: var(--fg); background: var(--card); box-shadow: var(--shadow-pop); animation: drawer-in var(--t-med) var(--ease); }
 .drawer::backdrop { background: var(--scrim); }
 @keyframes drawer-in { from { translate: 24px 0; opacity: 0; } }
 .drawer > form { display: contents; }
@@ -215,8 +196,8 @@ span.node-subtext { margin-right: 8px; }
 /* 行操作菜单（components/RowMenu.tsx）。 */
 .row-menu { position: relative; display: inline-flex; }
 tr:hover .row-menu-trigger, .row-menu-trigger[aria-expanded="true"] { color: var(--fg); }
-.row-menu-popup { position: fixed; z-index: 40; min-width: 220px; max-width: calc(100vw - 16px); max-height: calc(100dvh - 16px); overflow: auto; padding: 6px; display: grid; background: var(--card); border: 0; border-radius: var(--radius-control); box-shadow: var(--elev-2); font-size: 13px; line-height: 1.5; }
-.row-menu-popup [role="menuitem"] { display: block; width: 100%; min-height: 32px; padding: 0 8px; border: 0; border-radius: var(--r-sm); background: none; color: var(--fg); font: inherit; text-align: left; line-height: 32px; white-space: nowrap; cursor: pointer; }
+.row-menu-popup { position: fixed; z-index: 40; min-width: 220px; max-width: calc(100vw - 16px); max-height: calc(100dvh - 16px); overflow: auto; overscroll-behavior: contain; padding: 6px; display: grid; background: var(--card); border: 0; border-radius: var(--radius-popup); box-shadow: var(--shadow-pop); font-size: 13px; line-height: 1.5; }
+.row-menu-popup [role="menuitem"] { display: block; width: 100%; min-height: 32px; padding: 0 8px; border: 0; border-radius: var(--radius-option); background: none; color: var(--fg); font: inherit; text-align: left; line-height: 32px; white-space: nowrap; cursor: pointer; }
 .row-menu-popup [role="menuitem"]:hover, .row-menu-popup [role="menuitem"]:focus-visible { background: var(--hover); outline: none; }
 .row-menu-popup [role="menuitem"]:active { transform: none; }
 .row-menu-popup [role="menuitem"].danger { color: var(--bad-ink); }
@@ -275,7 +256,7 @@ table.events-table td:is([data-label="变化"], [data-label="投递"]) { white-s
 .quick-search-trigger:hover:not(:disabled) { background: var(--card); border-color: var(--muted); }
 .quick-search-trigger:active:not(:disabled) { transform: none; }
 .quick-search-trigger > svg { width: 16px; height: 16px; flex: none; }
-.quick-search-trigger > kbd { margin-left: auto; display: inline-grid; place-items: center; height: 20px; padding: 0 6px; border-radius: var(--r-sm); box-shadow: inset 0 0 0 1px var(--line-strong); background: var(--card-raised); color: var(--faint); font: 500 11px/1 var(--font-mono); }
+.quick-search-trigger > kbd { margin-left: auto; display: inline-grid; place-items: center; height: 20px; padding: 0 6px; border-radius: var(--radius-kbd); box-shadow: inset 0 0 0 1px var(--line-2); background: var(--card-raised); color: var(--faint); font: 500 11px/1 var(--font-mono); }
 .admin-modal.quick-search { width: min(560px, calc(100vw - 32px)); margin-top: 12vh; }
 .quick-search input[type="search"] { width: 100%; }
 .quick-search ul { list-style: none; margin: 8px 0 0; padding: 6px 0 0; border-top: 1px solid var(--line); }
@@ -302,7 +283,7 @@ table.events-table td:is([data-label="变化"], [data-label="投递"]) { white-s
 .node-name-line .country-badge, .node-name-line .chip { flex: none; }
 .node-secondary .badge-attention { flex: none; }
 .chip-public { background: var(--accent-soft); color: var(--fg); }
-.badge-attention { display: inline-block; padding: 0 6px; border-radius: var(--r-xs); font-size: 11px; font-weight: 500; line-height: 18px; white-space: nowrap; color: var(--warn-ink); background: var(--warn-soft); }
+.badge-attention { display: inline-block; padding: 0 6px; border-radius: var(--radius-tag); font-size: 11px; font-weight: 500; line-height: 18px; white-space: nowrap; color: var(--warn-ink); background: var(--warn-soft); }
 .node-note { margin: 2px 0 0; font-size: 12px; }
 .node-management .tag-chips { display: flex; flex-wrap: nowrap; gap: 4px; list-style: none; margin: 2px 0 0; padding: 0; min-width: 0; overflow: hidden; }
 .node-secondary { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; }
@@ -359,8 +340,8 @@ table.events-table td:is([data-label="变化"], [data-label="投递"]) { white-s
 .node-management .expiry { flex-direction: column; align-items: flex-start; gap: 0; }
 .node-management .expiry-remaining { font-size: 11px; }
 /* 告警规则的启用开关。 */
-.admin-shell input.switch { appearance: none; width: 36px; height: 20px; min-height: 0; padding: 0; border: 0; border-radius: 999px; background: var(--control-line); position: relative; cursor: pointer; }
-.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / 25%); transition: left var(--t-fast) var(--ease-out); }
+.admin-shell input.switch { appearance: none; width: 36px; height: 20px; min-height: 0; padding: 0; border: 0; border-radius: var(--radius-pill); background: var(--control-line); position: relative; cursor: pointer; transition: background-color var(--t-fast) var(--ease); }
+.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--knob); box-shadow: var(--shadow-knob); transition: left var(--t-fast) var(--ease); }
 .admin-shell input.switch:checked { background: var(--accent); }
 .switch:checked::after { left: 18px; }
 .switch:disabled { opacity: .5; cursor: default; }
@@ -469,4 +450,4 @@ table.events-table td:is([data-label="变化"], [data-label="投递"]) { white-s
 
 /* 告警规则抽屉的通知样例结果：渲染出的请求体按原样换行，长 JSON 与 URL 在任意字符处断开，不撑宽抽屉；单个请求体过长时在框内滚动。 */
 .sample-results { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; overflow-wrap: anywhere; }
-.sample-results pre { margin: 4px 0 0; padding: 0.5rem; background: var(--bg); border-radius: 6px; white-space: pre-wrap; word-break: break-all; max-height: 16em; overflow-y: auto; }
+.sample-results pre { margin: 4px 0 0; padding: 0.5rem 0.75rem; background: var(--surface-2); border-radius: var(--radius-popup); white-space: pre-wrap; word-break: break-all; max-height: 16em; overflow-y: auto; }
