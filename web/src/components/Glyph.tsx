@@ -1,7 +1,7 @@
 import type { ReactNode, SVGProps } from "react";
 
-// 公开页的统一图标集：Lucide 1.73.0（ISC，许可见 designs/heron/icons/LICENSE-lucide.txt），只收公开页用到的图形，
-// 与原型 designs/heron/icons/sprite.svg 同源。24 网格、描边随 currentColor；对读屏隐藏，含义由相邻文字或按钮的可访问名给出。
+// 公开页的统一图标集：Lucide 1.73.0（ISC），只收公开页用到的图形，
+// 24 网格、描边随 currentColor；对读屏隐藏，含义由相邻文字或按钮的可访问名给出。
 const glyphs = {
   "server": <><rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/></>,
   "activity": <><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></>,
