@@ -1,7 +1,8 @@
 import { useQuery } from "@connectrpc/connect-query";
 import { useMemo } from "react";
-import { useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import { errorBanner, queryGate } from "../api/queryGate";
+import { Glyph } from "../components/Glyph";
 import { ProbeComparison, type ProbeComparisonMethods } from "../components/ProbeComparison";
 import { PublicService } from "../gen/heron/v1/public_pb";
 import { taskIdParam } from "../lib/probeComparison";
@@ -22,5 +23,11 @@ export function PublicProbeCompare() {
   if (taskId === undefined) return <p role="alert" className="error">任务编号无效。</p>;
   const gate = queryGate(snap);
   if (!gate.ready) return gate.loading ?? errorBanner(...gate.errors);
-  return <>{gate.banner}<ProbeComparison taskId={taskId} methods={METHODS} nodes={named} now={Number(gate.data.now)} timeZone={timeZone} /></>;
+  return (
+    <div className="probe-page">
+      <Link to="/" className="back-link"><Glyph name="arrow-left" />总览</Link>
+      {gate.banner}
+      <ProbeComparison taskId={taskId} methods={METHODS} nodes={named} now={Number(gate.data.now)} timeZone={timeZone} />
+    </div>
+  );
 }
