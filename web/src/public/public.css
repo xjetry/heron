@@ -290,12 +290,12 @@
    改明度到刚过线，另一侧保持原色：浅底下 Fedora、Rocky、openSUSE 太浅、Tux 的黄几乎看不见，深底下 Debian、Alpine、
    CentOS 太暗。Apple 与 AlmaLinux 的品牌色是黑、通用主机图标是自绘，都跟随文字色，不在这里登记。
    osIconColors.test 按 OS_ICON_KINDS 核对每个 kind 的规则与两侧对比度。 */
-.os-icon[data-os="debian"] { color: light-dark(#a81d33, #c2223b); }
+.os-icon[data-os="debian"] { color: light-dark(#a81d33, #c9283f); }
 .os-icon[data-os="ubuntu"] { color: #e95420; }
-.os-icon[data-os="alpine"] { color: light-dark(#0d597f, #106c9b); }
-.os-icon[data-os="fedora"] { color: light-dark(#4099d6, #51a2da); }
-.os-icon[data-os="centos"] { color: light-dark(#262577, #5856ca); }
-.os-icon[data-os="rocky"] { color: light-dark(#0ea674, #10b981); }
+.os-icon[data-os="alpine"] { color: light-dark(#0d597f, #1170a0); }
+.os-icon[data-os="fedora"] { color: light-dark(#3b94d0, #51a2da); }
+.os-icon[data-os="centos"] { color: light-dark(#262577, #5d5bcf); }
+.os-icon[data-os="rocky"] { color: light-dark(#0ca070, #10b981); }
 .os-icon[data-os="arch"] { color: #1793d1; }
 .os-icon[data-os="opensuse"] { color: light-dark(#63a020, #73ba25); }
 .os-icon[data-os="linux"] { color: light-dark(#b78a03, #fcc624); }
