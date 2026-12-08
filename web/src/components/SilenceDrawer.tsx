@@ -8,6 +8,16 @@ import { DateTimeInput, TimeInput } from "./DateInput";
 import { Drawer } from "./Modal";
 import { assignmentValid, NodeAssignment, type NodeSelection } from "./NodeAssignment";
 import { Picks } from "./Picks";
+import { Select, type SelectOption } from "./Select";
+
+const KIND_OPTIONS: readonly SelectOption<string>[] = [
+  { value: String(SilenceKind.DAILY), label: "每日重复" },
+  { value: String(SilenceKind.ONCE), label: "一次性" },
+];
+const RULE_SCOPE_OPTIONS: readonly SelectOption<string>[] = [
+  { value: "all", label: "全部规则" },
+  { value: "selected", label: "指定规则" },
+];
 
 export type SilenceDraft = NodeSelection & {
   name: string; enabled: boolean; kind: SilenceKind; allRules: boolean; ruleIds: Set<bigint>;
@@ -99,9 +109,7 @@ export function SilenceDrawer({ title, submitLabel, nodes, rules, initial, hubNo
         <fieldset className="bare" disabled={pending}>
           <div className="row">
             <label>名称<input data-autofocus required value={draft.name} onChange={(e) => set({ name: e.target.value })} /></label>
-            <label>类型<select value={draft.kind} onChange={(e) => set({ kind: Number(e.target.value) })}>
-              <option value={SilenceKind.DAILY}>每日重复</option><option value={SilenceKind.ONCE}>一次性</option>
-            </select></label>
+            <Select label="类型" caption="类型" value={String(draft.kind)} options={KIND_OPTIONS} onChange={(next) => set({ kind: Number(next) })} />
             <label className="inline"><input type="checkbox" checked={draft.enabled} onChange={(e) => set({ enabled: e.target.checked })} />启用</label>
           </div>
           {draft.kind === SilenceKind.DAILY ? <div className="row">
@@ -121,9 +129,7 @@ export function SilenceDrawer({ title, submitLabel, nodes, rules, initial, hubNo
               <p className="muted">含开始、不含结束。到期后保留供审计，随告警事件的保留期清理。</p>
             </div>
           </>}
-          <label>规则<select value={draft.allRules ? "all" : "selected"} onChange={(e) => set({ allRules: e.target.value === "all" })}>
-            <option value="all">全部规则</option><option value="selected">指定规则</option>
-          </select></label>
+          <Select label="规则" caption="规则" value={draft.allRules ? "all" : "selected"} options={RULE_SCOPE_OPTIONS} onChange={(next) => set({ allRules: next === "all" })} />
           {!draft.allRules && <>
             <Picks legend="指定规则" items={candidates} selected={draft.ruleIds} onChange={(ruleIds) => set({ ruleIds })} />
             {!rulesValid && <p className="muted">至少选择一条规则。</p>}

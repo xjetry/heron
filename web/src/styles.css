@@ -447,8 +447,9 @@ fieldset.bare { border: 0; margin: 0; padding: 0; min-width: 0; }
 .select-trigger[aria-expanded="true"] { border-color: var(--accent); }
 .select-trigger[aria-expanded="true"] .select-caret { transform: rotate(180deg); }
 @media (prefers-reduced-motion: reduce) { .select-caret { transition: none; } }
-.select-popup { position: absolute; z-index: 40; top: calc(100% + 4px); left: 0; min-width: 100%; width: max-content; margin: 0; padding: 6px; list-style: none; background: var(--card); border: 0; border-radius: var(--radius-popup); box-shadow: var(--shadow-pop); }
-.select-popup [role="option"] { display: flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px 0 8px; border-radius: var(--radius-option); cursor: pointer; white-space: nowrap; font-size: 13px; }
+/* 列表宽度随最长的选项，但不超过视口宽减 32px（Select 打开时把越出右缘的列表左移回视口）；更长的选项在列表里折行，不撑出横向滚动。 */
+.select-popup { position: absolute; z-index: 40; top: calc(100% + 4px); left: 0; min-width: 100%; width: max-content; max-width: calc(100vw - 32px); max-height: min(360px, 60dvh); overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: 6px; list-style: none; background: var(--card); border: 0; border-radius: var(--radius-popup); box-shadow: var(--shadow-pop); }
+.select-popup [role="option"] { display: flex; align-items: center; gap: 6px; min-height: 32px; padding: 6px 12px 6px 8px; border-radius: var(--radius-option); cursor: pointer; overflow-wrap: anywhere; font-size: 13px; line-height: 1.5; }
 /* 选项靠背景色标出焦点与悬停，不另画轮廓。 */
 .select-popup [role="option"]:is(:hover, :focus) { background: var(--hover); outline: none; }
 .select-check { flex: none; visibility: hidden; color: var(--accent); }
@@ -457,6 +458,25 @@ fieldset.bare { border: 0; margin: 0; padding: 0; min-width: 0; }
 .select-field { display: grid; gap: 0.25rem; min-width: 0; }
 .select-field .select-trigger { width: 100%; max-width: none; }
 .select-field .select-value { margin-right: auto; }
+/* 尚未选择（value 不在选项里）时按钮写占位文字，用弱化色。不可选的选项弱化、点了不选中：悬停不铺底色，键盘移到时仍铺焦点底色。 */
+.select-value[data-placeholder] { color: var(--faint); }
+.select-popup [role="option"][aria-disabled="true"] { color: var(--faint); cursor: default; }
+.select-popup [role="option"][aria-disabled="true"]:hover:not(:focus) { background: none; }
+/* 自绘取色（components/ColorPicker.tsx）：触发按钮沿用自绘下拉，值前一枚色块；浮层是四列预设色块加十六进制输入。
+   色块的颜色是数据（组件把 --swatch 写在元素上），每块带一圈发丝线，与表面相近的颜色也有边界；选中项外加一圈前景色描边与勾，
+   勾用开关圆钮的浅色，在每个预设色上都清楚。 */
+.color-chip { flex: none; width: 16px; height: 16px; border-radius: var(--radius-kbd); background: var(--swatch, var(--surface-2)); box-shadow: inset 0 0 0 1px var(--line-2); }
+.color-popup { position: absolute; z-index: 40; top: calc(100% + 4px); left: 0; display: grid; gap: 10px; width: 232px; max-width: calc(100vw - 32px); padding: 10px; background: var(--card); color: var(--fg); border: 0; border-radius: var(--radius-popup); box-shadow: var(--shadow-pop); }
+.color-swatches { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.color-swatch { display: grid; place-items: center; height: 32px; min-height: 0; padding: 0; border: 0; border-radius: var(--radius-option); background: var(--swatch); color: var(--knob); box-shadow: inset 0 0 0 1px var(--line); }
+.color-swatch > svg { visibility: hidden; }
+.color-swatch:hover:not(:disabled) { background: var(--swatch); box-shadow: 0 0 0 2px var(--card), 0 0 0 3px var(--line-2); }
+.color-swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--fg); }
+.color-swatch[aria-pressed="true"] > svg { visibility: visible; }
+.color-hex { display: flex; gap: 6px; min-width: 0; }
+.color-hex > input { flex: 1; min-width: 0; }
+.color-hex > button { flex: none; }
+.color-popup > small { font-size: 12px; }
 /* 带自绘候选的输入框（components/SuggestInput.tsx）：候选列表沿用下拉列表的外观，当前候选（键盘移到的那一项）同悬停一样
    铺底色；列表限高自身滚动。 */
 .suggest { position: relative; min-width: 0; }
@@ -560,6 +580,10 @@ fieldset.bare { border: 0; margin: 0; padding: 0; min-width: 0; }
 .filter-row > .date-field > .field-caption { font-size: 13px; color: var(--muted); }
 /* 筛选行是单行：未填完的提示只靠红框，说明文字不占行内位置（仍由 aria-describedby 读出）。 */
 .filter-row > .date-field > small { display: none; }
+/* 日期加时刻（components/DateTimeInput.tsx）：日期控件与时刻控件同排，放不下时折成两行；可见标题在上，与其它字段同一写法。 */
+.datetime-field { display: grid; gap: 0.25rem; justify-items: start; min-width: 0; max-width: 100%; }
+.datetime-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; min-width: 0; max-width: 100%; }
+.datetime-field > small { font-size: 12px; }
 
 /* 自绘月历（components/Calendar.tsx）：挂在控件外框下方的浮层，周一开头，选中日用主色实底，今天描边。 */
 .calendar { position: absolute; top: calc(100% + 4px); left: -1px; z-index: 30; width: 252px; padding: 8px; border: 0; border-radius: var(--radius-popup); background: var(--card); color: var(--fg); box-shadow: var(--shadow-pop); }

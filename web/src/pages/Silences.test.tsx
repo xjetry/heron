@@ -8,6 +8,7 @@ import { Silences } from "./Silences";
 import { fillSegments, segmentsValue } from "../test/fields";
 import { expectEmptyState } from "../test/empty";
 import { stringContaining } from "../test/matchers";
+import { chooseOption, selectValue } from "../test/select";
 
 const nodes = create(ListNodesResponseSchema, { nodes: [{ id: 1n, name: "东京" }, { id: 2n, name: "法兰克福" }] });
 const silences = create(ListSilencesResponseSchema, { now: 1700000037n, silences: [
@@ -61,7 +62,7 @@ it("每日静默只提交窗口字段，一次性静默只提交起止时间", a
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   const again = await openCreate();
   fireEvent.change(within(again).getByLabelText("名称"), { target: { value: "升级窗口" } });
-  fireEvent.change(within(again).getByLabelText("类型"), { target: { value: String(SilenceKind.ONCE) } });
+  chooseOption("类型", "一次性", within(again));
   fillSegments("开始", "2026-10-04T22:00:37", within(again));
   fillSegments("结束", "2026-10-05T06:00:43", within(again));
   fireEvent.click(within(again).getByRole("button", { name: "创建" }));
@@ -178,14 +179,14 @@ it("规则范围回显并双向切换，指定规则多选且不包含日历类"
   render({ saveSilence: async (req) => { saved.push(req); return {}; } });
   await openRowAction("升级窗口（#8）", "编辑");
   const form = within(screen.getByRole("form", { name: "编辑 升级窗口（#8）" }));
-  expect(form.getByLabelText("规则")).toHaveValue("selected");
+  expect(selectValue("规则", form)).toBe("指定规则");
   expect(form.getByRole("checkbox", { name: "离线（#21）" })).toBeChecked();
   expect(form.queryByRole("checkbox", { name: "到期（#23）" })).toBeNull();
   expect(form.queryByRole("checkbox", { name: "证书（#24）" })).toBeNull();
   fireEvent.click(form.getByRole("checkbox", { name: "资源（#22）" }));
-  fireEvent.change(form.getByLabelText("规则"), { target: { value: "all" } });
+  chooseOption("规则", "全部规则", form);
   expect(form.queryByRole("group", { name: "指定规则" })).toBeNull();
-  fireEvent.change(form.getByLabelText("规则"), { target: { value: "selected" } });
+  chooseOption("规则", "指定规则", form);
   expect(form.getByRole("checkbox", { name: "资源（#22）" })).toBeChecked();
   fireEvent.click(form.getByRole("button", { name: "保存" }));
   await waitFor(() => expect(saved).toHaveLength(1));
@@ -193,7 +194,7 @@ it("规则范围回显并双向切换，指定规则多选且不包含日历类"
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   await openRowAction("升级窗口（#8）", "编辑");
   const again = within(screen.getByRole("form", { name: "编辑 升级窗口（#8）" }));
-  fireEvent.change(again.getByLabelText("规则"), { target: { value: "all" } });
+  chooseOption("规则", "全部规则", again);
   fireEvent.click(again.getByRole("button", { name: "保存" }));
   await waitFor(() => expect(saved).toHaveLength(2));
   expect(saved[1].silence).toMatchObject({ allRules: true, ruleIds: [] });
@@ -203,7 +204,7 @@ it("编辑每日静默再切换到一次性时窗口为空，不把非适用零�
   render();
   await openRowAction("夜间维护（#7）", "编辑");
   const form = screen.getByRole("form", { name: "编辑 夜间维护（#7）" });
-  fireEvent.change(within(form).getByLabelText("类型"), { target: { value: String(SilenceKind.ONCE) } });
+  chooseOption("类型", "一次性", within(form));
   expect([segmentsValue("开始", within(form)), segmentsValue("结束", within(form))]).toEqual(["", ""]);
   expect(form).toBeInvalid();
 });
@@ -217,7 +218,7 @@ it("列表显示规则范围，规则全部删除时提示失效且编辑不能�
   expect(within(screen.getByRole("cell", { name: "停用的" }).closest("tr")!).getByText("规则已全部删除，不再生效")).toBeInTheDocument();
   await openRowAction("停用的（#9）", "编辑");
   const form = within(screen.getByRole("form", { name: "编辑 停用的（#9）" }));
-  expect(form.getByLabelText("规则")).toHaveValue("selected");
+  expect(selectValue("规则", form)).toBe("指定规则");
   expect(form.getByRole("button", { name: "保存" })).toBeDisabled();
   fireEvent.submit(screen.getByRole("form"));
   await act(async () => {});
@@ -234,7 +235,7 @@ it.each([["1 小时", 3600n], ["1 天", 86400n], ["7 天", 604800n]] as const)("
     fireEvent.click(screen.getByRole("button", { name: "新建维护静默" }));
     const form = within(screen.getByRole("form"));
     fireEvent.change(form.getByLabelText("名称"), { target: { value: "维护" } });
-    fireEvent.change(form.getByLabelText("类型"), { target: { value: String(SilenceKind.ONCE) } });
+    chooseOption("类型", "一次性", form);
     fireEvent.click(form.getByRole("button", { name: label }));
     expect(form.getByRole("textbox", { name: "开始 秒" })).toHaveValue(String(new Date(Number(silences.now) * 1000).getSeconds()).padStart(2, "0"));
     await act(async () => { await vi.advanceTimersByTimeAsync(5000); });

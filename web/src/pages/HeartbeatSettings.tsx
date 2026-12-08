@@ -4,7 +4,14 @@ import { errorText } from "../api/auth";
 import { errorBanner, queryGate } from "../api/queryGate";
 import { SAVE_SETTINGS, useAdoptSavedSettings, useSettingsSaving } from "../api/saveSettings";
 import { AdminService, HeartbeatMethod, type Heartbeat } from "../gen/heron/v1/admin_pb";
+import { Select, type SelectOption } from "../components/Select";
 import { dateTime } from "../lib/format";
+
+const METHOD_OPTIONS: readonly SelectOption<string>[] = [
+  { value: String(HeartbeatMethod.GET), label: "GET" },
+  { value: String(HeartbeatMethod.POST), label: "POST（带计数）" },
+  { value: String(HeartbeatMethod.HEAD), label: "HEAD" },
+];
 
 // 心跳地址是只写设置（ping 地址本身就是密钥），hub 只回 has_url 与 url_host。草稿里的 url 因此总从空开始：给出这一组
 // 就是整体替换，留空保存即停用，要改间隔又保留地址必须重新填写。已配置时"保存"在地址为空时禁用，停用另有按钮，避免
@@ -73,14 +80,7 @@ export function HeartbeatSettingsForm({ current }: { current: Heartbeat | undefi
                 onChange={(e) => edit({ intervalS: Math.trunc(Number(e.target.value)) || 0 })}
               />
             </label>
-            <label>
-              方法
-              <select value={form.method} onChange={(e) => edit({ method: Number(e.target.value) })}>
-                <option value={HeartbeatMethod.GET}>GET</option>
-                <option value={HeartbeatMethod.POST}>POST（带计数）</option>
-                <option value={HeartbeatMethod.HEAD}>HEAD</option>
-              </select>
-            </label>
+            <Select label="方法" caption="方法" value={String(form.method)} options={METHOD_OPTIONS} onChange={(next) => edit({ method: Number(next) })} />
           </div>
           <p className="muted">60–3600 秒，0 不是取默认。方法 POST 会带上节点总数、在线、离线、维护、已出租与告警中的计数；GET 与 HEAD 不带正文。</p>
           {update.error != null && <p role="alert" className="error">{errorText(update.error)}</p>}

@@ -3,6 +3,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { create } from "@bufbuild/protobuf";
 import { ChannelKind, ListNotifyChannelsResponseSchema, type UpdateSettingsRequest } from "../gen/heron/v1/admin_pb";
 import { renderWithAdmin, type AdminImpl } from "../test/harness";
+import { chooseOption, selectValue } from "../test/select";
 import { statefulHub } from "../test/settingsHub";
 import { Channels } from "./Channels";
 
@@ -23,10 +24,10 @@ it("流量报告读取当前设置，只提交 traffic_report 这一组并整组
   const f = within(await screen.findByRole("form", { name: "流量报告" }));
   expect(checked(f.getByLabelText("启用流量报告"))).toBe(true);
   expect([f.getByLabelText("日报（每天）"), f.getByLabelText("周报（每周一）"), f.getByLabelText("月报（每月 1 日）")].map(checked)).toEqual([false, true, false]);
-  expect(f.getByLabelText<HTMLSelectElement>("投递时刻").value).toBe("9");
+  expect(selectValue("投递时刻", f)).toBe("09:00");
   expect([f.getByLabelText("tg（#1）"), f.getByLabelText("hook（#2）")].map(checked)).toEqual([false, true]);
   fireEvent.click(f.getByLabelText("日报（每天）"));
-  fireEvent.change(f.getByLabelText("投递时刻"), { target: { value: "23" } });
+  chooseOption("投递时刻", "23:00", f);
   fireEvent.click(f.getByLabelText("tg（#1）"));
   fireEvent.click(f.getByRole("button", { name: "保存流量报告" }));
   await waitFor(() => expect(sent).toHaveLength(1));

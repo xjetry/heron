@@ -13,6 +13,8 @@ import { ANSWERS_PER_NODE } from "../lib/country";
 import { BUILT_IN_ACCENT } from "../lib/palette";
 import { DEFAULT_TITLE } from "../public/site";
 import { FileInput } from "../components/FileInput";
+import { ColorPicker } from "../components/ColorPicker";
+import { Select } from "../components/Select";
 import { SettingsSection } from "../components/SettingsSection";
 
 const THEME_LABELS: Record<Theme, string> = { auto: "跟随访客的系统设置", light: "浅色", dark: "深色" };
@@ -108,23 +110,15 @@ export function Appearance() {
             <input value={form.title} placeholder={DEFAULT_TITLE} onChange={(e) => edit({ title: e.target.value })} />
           </label>
           <p className="muted">最多 {MAX_TITLE_CHARS} 个字符；留空用「{DEFAULT_TITLE}」。</p>
-          <label>
-            明暗
-            <select value={form.theme} onChange={(e) => edit({ theme: e.target.value })}>
-              {THEMES.map((t) => <option key={t} value={t}>{THEME_LABELS[t]}</option>)}
-            </select>
-          </label>
+          <Select label="明暗" caption="明暗" value={form.theme} options={THEMES.map((t) => ({ value: t, label: THEME_LABELS[t] }))} onChange={(next) => edit({ theme: next })} />
           <div className="row">
             <label>
               主色
               <input value={form.accentColor} placeholder="#rrggbb，留空用内置配色" onChange={(e) => edit({ accentColor: e.target.value })} />
             </label>
             {/* 取色器必须有值，主色为空时显示内置浅色主题的主色。它只在用户选了与显示值不同的颜色时才进草稿：
-                React 的 onChange 只在输入的值与渲染的值不同时触发，打开取色器又原样关上不会把兜底色存成设置。 */}
-            <label>
-              取色
-              <input type="color" value={form.accentColor || BUILT_IN_ACCENT} onChange={(e) => edit({ accentColor: e.target.value })} />
-            </label>
+                打开取色器又原样关上、或点了与显示值相同的色块，不会把兜底色存成设置。 */}
+            <ColorPicker label="取色" caption="取色" value={form.accentColor} fallback={BUILT_IN_ACCENT} onChange={(next) => edit({ accentColor: next })} />
             <button type="button" className="link" onClick={() => edit({ accentColor: "" })} disabled={form.accentColor === ""}>用内置配色</button>
           </div>
           <div className="row">

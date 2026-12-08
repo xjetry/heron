@@ -36,11 +36,11 @@ test('触发中的节点一键静默按 hub 秒级时钟预填并提交', async 
   await page.getByRole('button', { name: '静默 东京', exact: true }).click();
   const drawer = page.getByRole('dialog', { name: '新建维护静默' });
   await expect(drawer.getByLabel('名称', { exact: true })).toHaveValue('离线 · 东京');
-  await expect(drawer.getByRole('combobox', { name: '规则', exact: true })).toHaveValue('selected');
+  await expect(drawer.getByRole('button', { name: /^规则 / })).toHaveText(/指定规则$/);
   await expect(drawer.getByRole('checkbox', { name: '离线（#71）', exact: true })).toBeChecked();
   await expect(drawer.getByRole('radio', { name: '指定节点', exact: true })).toBeChecked();
   await expect(drawer.getByRole('checkbox', { name: '东京（#101）', exact: true })).toBeChecked();
-  await expect(drawer.getByRole('combobox', { name: '类型', exact: true })).toHaveValue(String(SilenceKind.ONCE));
+  await expect(drawer.getByRole('button', { name: /^类型 / })).toHaveText(/一次性$/);
   const seconds = String(Number(now % 60n)).padStart(2, '0');
   await expect(drawer.getByRole('textbox', { name: '开始 秒', exact: true })).toHaveValue(seconds);
   await expect(drawer.getByRole('textbox', { name: '结束 秒', exact: true })).toHaveValue(seconds);

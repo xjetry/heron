@@ -8,6 +8,7 @@ import { PageHeader } from "../components/PageHeader";
 import { ruleLabel, TRANSITIONS } from "../lib/alerts";
 import { withId } from "../lib/ids";
 import { DateInput } from "../components/DateInput";
+import { Select, type SelectOption } from "../components/Select";
 import { isDate } from "../lib/format";
 import { useSyncedSearchParams } from "../lib/useSyncedSearchParams";
 
@@ -32,31 +33,28 @@ export function AlertEvents() {
   // 渠道只提供名称：它的失败只进横幅，不阻断事件；名称缺失时按编号回退。
   const channelName = (id: bigint) => channels.data?.channels.find((c) => c.id === id)?.name ?? `渠道 #${id}`;
   const ruleName = (id: bigint) => ruleLabel(id, rules.data?.rules);
+  const nodeOptions: SelectOption<string>[] = [
+    { value: "0", label: "全部节点" },
+    ...nodeList.map((n) => ({ value: String(n.id), label: withId(n.name, n.id) })),
+    ...(nodeId !== 0n && !nodeList.some((n) => n.id === nodeId) ? [{ value: String(nodeId), label: nodeName(nodeId) }] : []),
+  ];
+  const ruleOptions: SelectOption<string>[] = [
+    { value: "", label: "全部规则" },
+    ...(rules.data?.rules.map((r) => ({ value: String(r.id), label: withId(r.name, r.id) })) ?? []),
+    ...(filters.ruleId !== null && !rules.data?.rules.some((r) => r.id === filters.ruleId) ? [{ value: String(filters.ruleId), label: ruleName(filters.ruleId) }] : []),
+  ];
   const filtered = nodeId !== 0n || filters.ruleId !== null || filters.transition !== null || filters.from !== "" || filters.to !== "";
   return (
     <section>
       <PageHeader title="告警事件" />
       <div className="filter-row" role="group" aria-label="筛选">
-      <label>节点
-        <select value={String(nodeId)} onChange={(e) => {
-          const next = paramsWithFilters(params, filters);
-          if (e.target.value === "0") next.delete("node"); else next.set("node", e.target.value);
-          setParams(next);
-        }}>
-          <option value="0">全部节点</option>
-          {nodeList.map((n) => <option key={String(n.id)} value={String(n.id)}>{withId(n.name, n.id)}</option>)}
-          {nodeId !== 0n && !nodeList.some((n) => n.id === nodeId) && <option value={String(nodeId)}>{nodeName(nodeId)}</option>}
-        </select>
-      </label>
-      <label>规则<select value={filters.ruleId === null ? "" : String(filters.ruleId)} onChange={(e) => setFilters({ ...filters, ruleId: e.target.value ? BigInt(e.target.value) : null })}>
-        <option value="">全部规则</option>
-        {rules.data?.rules.map((r) => <option key={String(r.id)} value={String(r.id)}>{withId(r.name, r.id)}</option>)}
-        {filters.ruleId !== null && !rules.data?.rules.some((r) => r.id === filters.ruleId) && <option value={String(filters.ruleId)}>{ruleName(filters.ruleId)}</option>}
-      </select></label>
-      <label>变化<select value={filters.transition ?? ""} onChange={(e) => setFilters({ ...filters, transition: e.target.value || null })}>
-        <option value="">全部</option>
-        {Object.entries(TRANSITIONS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-      </select></label>
+      <Select label="节点" value={String(nodeId)} options={nodeOptions} onChange={(next) => {
+        const params2 = paramsWithFilters(params, filters);
+        if (next === "0") params2.delete("node"); else params2.set("node", next);
+        setParams(params2);
+      }} />
+      <Select label="规则" value={filters.ruleId === null ? "" : String(filters.ruleId)} options={ruleOptions} onChange={(next) => setFilters({ ...filters, ruleId: next ? BigInt(next) : null })} />
+      <Select label="变化" value={filters.transition ?? ""} options={[{ value: "", label: "全部" }, ...Object.entries(TRANSITIONS).map(([value, label]) => ({ value, label }))]} onChange={(next) => setFilters({ ...filters, transition: next || null })} />
       {/* URL 里只放完整日期：没填完的值留在控件各段里显示，不写进地址，也不参与筛选。 */}
       <DateInput label="起始日期" caption="起始日期" value={filters.from} onChange={(from) => { if (from === "" || isDate(from)) setFilters({ ...filters, from }); }} />
       <DateInput label="结束日期" caption="结束日期" value={filters.to} onChange={(to) => { if (to === "" || isDate(to)) setFilters({ ...filters, to }); }} />

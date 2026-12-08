@@ -1,32 +1,38 @@
 /* 只由管理端入口加载。共享 token 的规则见 styles.css :root 注释；这里只有布局与管理端专有部件。 */
-.admin-shell { min-height: 100dvh; font-size: 14px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
-.admin-shell :is(input, textarea)::placeholder { color: var(--muted); opacity: .85; }
+.admin-shell { min-height: 100dvh; font-size: 14px; line-height: 1.5; color: var(--fg); background: var(--bg); -webkit-font-smoothing: antialiased; }
+.admin-shell :is(input, textarea)::placeholder { color: var(--faint); opacity: 1; }
 /* 勾选、单选与数字框的自绘外观在 styles.css，两端共用；这里只有管理端专有的开关（.switch-field、input.switch）。 */
-.admin-shell .skip-link { position: fixed; z-index: 50; top: -100px; left: 16px; display: inline-flex; align-items: center; height: var(--control-h); padding: 0 16px; border-radius: var(--radius-control); background: var(--card); box-shadow: var(--shadow-pop); }
+.admin-shell .skip-link { position: fixed; z-index: 50; top: -100px; left: 16px; display: inline-flex; align-items: center; height: var(--control-h); padding: 0 16px; border-radius: var(--radius-control); color: var(--fg); font-weight: 500; background: var(--card); box-shadow: var(--shadow-pop); }
 .admin-shell .skip-link:focus { top: 12px; }
-/* 外壳：侧栏直接放在页面底色上，用一条发丝线与工作区分开；工作区的内容放在表面上。 */
-.admin-sidebar { position: fixed; inset: 0 auto 0 0; width: 248px; display: flex; flex-direction: column; gap: 24px; padding: 16px 16px 24px; background: var(--bg); border-right: 1px solid var(--line); z-index: 20; overflow-y: auto; }
-.sidebar-brand { display: flex; align-items: center; height: 44px; padding: 0 12px; }
-.sidebar-brand .brand { font-size: 16px; letter-spacing: -0.01em; gap: 8px; }
+/* 外壳：侧栏直接放在页面底色上，用一条发丝线与工作区分开；工作区的内容放在表面上。
+   品牌行与顶栏同高（60px），标记与顶栏里的面包屑落在同一条中线上；导航项的图标与品牌标记左缘对齐。 */
+.admin-sidebar { position: fixed; inset: 0 auto 0 0; width: 248px; display: flex; flex-direction: column; gap: 12px; padding: 0 12px 24px; background: var(--bg); border-right: 1px solid var(--line); z-index: 20; overflow-y: auto; overscroll-behavior: contain; }
+.sidebar-brand { display: flex; flex: none; align-items: center; height: 60px; padding: 0 12px; }
+.sidebar-brand .brand { font-size: 15px; letter-spacing: -0.015em; gap: 8px; color: var(--fg); }
 .sidebar-brand .heron-mark { width: 24px; height: 28px; }
 .admin-shell .panel-nav { display: grid; align-content: start; gap: 20px; padding: 0; }
 .nav-group { display: grid; gap: 2px; margin: 0; }
-.nav-group > p { margin: 0; padding: 0 12px 6px; font-size: 12px; font-weight: 500; color: var(--faint); }
-.admin-shell .panel-nav a { display: flex; gap: 12px; align-items: center; height: var(--control-h); padding: 0 12px; border-radius: var(--radius-control); color: var(--muted); font-size: 14px; font-weight: 500; text-decoration: none; }
-.admin-shell .panel-nav a > svg { width: 16px; height: 16px; flex: none; }
+.nav-group > p { margin: 0; padding: 0 12px 4px; font-size: 12px; line-height: 18px; font-weight: 500; letter-spacing: 0.01em; color: var(--faint); }
+/* 导航项：当前页用一块表面色底板（发丝线 + 轻阴影）标出，不改字重，任何一项都不因选中而变宽；悬停只铺极浅的底色。 */
+.admin-shell .panel-nav a { display: flex; gap: 10px; align-items: center; height: 34px; padding: 0 12px; border-radius: var(--radius-control); color: var(--muted); font-size: 13px; font-weight: 500; text-decoration: none; }
+.admin-shell .panel-nav a > svg { width: 16px; height: 16px; flex: none; color: var(--faint); }
+.admin-shell .panel-nav a > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .admin-shell .panel-nav a:hover { background: var(--hover); color: var(--fg); }
-.admin-shell .panel-nav a.active { background: var(--card); color: var(--fg); box-shadow: var(--elev-1); }
+.admin-shell .panel-nav a:hover > svg { color: var(--muted); }
+.admin-shell .panel-nav a.active { background: var(--card); color: var(--fg); box-shadow: var(--shadow-card); }
 .admin-shell .panel-nav a.active > svg { color: var(--accent); }
+.admin-shell .panel-nav a:focus-visible { outline-offset: -2px; }
+@media (pointer: coarse) { .admin-shell .panel-nav a { height: 44px; } }
 .admin-workspace { margin-left: 248px; min-width: 0; }
 .admin-topbar { position: sticky; top: 0; z-index: 10; height: 60px; padding: 0 24px; display: flex; align-items: center; gap: 12px; background: color-mix(in srgb, var(--bg) 88%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
-.admin-breadcrumb { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--faint); font-size: 13px; white-space: nowrap; }
-.admin-breadcrumb strong { overflow: hidden; color: var(--fg); font-weight: 600; text-overflow: ellipsis; }
-.topbar-actions { margin-left: auto; display: flex; align-items: center; gap: 4px; }
+.admin-breadcrumb { display: flex; align-items: center; gap: 8px; flex: 0 1 auto; min-width: 0; color: var(--faint); font-size: 13px; white-space: nowrap; }
+.admin-breadcrumb strong { min-width: 0; overflow: hidden; color: var(--fg); font-weight: 600; text-overflow: ellipsis; }
+.topbar-actions { margin-left: auto; display: flex; flex: none; align-items: center; gap: 4px; }
 .public-page-link { display: inline-flex; align-items: center; gap: 6px; height: var(--control-h); padding: 0 12px; border-radius: var(--radius-control); color: var(--muted); font-size: 13px; font-weight: 500; white-space: nowrap; }
 .public-page-link > svg { width: 16px; height: 16px; }
 .public-page-link:hover { background: var(--hover); color: var(--fg); }
 .admin-shell .mobile-menu { display: none; }
-.admin-main { padding: 24px 24px 48px; max-width: 1360px; margin: 0 auto; min-width: 0; outline: none; scroll-margin-top: 60px; }
+.admin-main { padding: 28px 32px 56px; max-width: 1360px; margin: 0 auto; min-width: 0; outline: none; scroll-margin-top: 60px; }
 .admin-shell p { overflow-wrap: anywhere; }
 .update-progress { display: grid; gap: 5px; max-width: 460px; overflow-wrap: anywhere; }
 /* 提交结果列表的高度只由 --rows（本次目标数，Updates.tsx 打开弹窗时写入）决定：每个目标预留两行文字，超过 60vh 内部滚动。
@@ -51,9 +57,10 @@
 .admin-main > section > :is(form, fieldset) label:not(.inline):not(.row) { max-width: 620px; }
 .admin-main > section > fieldset label { margin-bottom: 14px; }
 .admin-shell :is(.card, fieldset) > p:first-child { margin-top: 0; }
-.admin-shell .table-scroll { border: 0; border-radius: var(--radius-card); background: var(--card); box-shadow: var(--elev-1); margin: 12px 0 24px; }
+/* 表格：一张表面，表头只用弱化色小字与一条发丝线，不铺底色；行间发丝线，悬停整行略微提亮。实时刷新只换数字，不加过渡。 */
+.admin-shell .table-scroll { border: 0; border-radius: var(--radius-card); background: var(--card); box-shadow: var(--shadow-card); margin: 12px 0 24px; }
 .admin-shell table.nodes { border: 0; border-radius: 0; background: none; font-size: 13px; }
-.admin-shell table.nodes th { height: 40px; padding: 0 12px; vertical-align: middle; background: none; color: var(--faint); font-weight: 500; font-size: 12px; }
+.admin-shell table.nodes th { height: 40px; padding: 0 12px; vertical-align: middle; background: none; color: var(--faint); font-weight: 500; font-size: 12px; letter-spacing: 0.01em; }
 .admin-shell table.nodes td { height: 52px; padding: 8px 12px; vertical-align: middle; }
 .admin-shell table.nodes :is(th, td):first-child { padding-left: 20px; }
 .admin-shell table.nodes :is(th, td):last-child { padding-right: 20px; }
@@ -63,7 +70,8 @@
 .admin-shell .error[role="alert"] { padding: 10px 16px; border: 0; background: var(--bad-soft); box-shadow: inset 0 0 0 1px var(--bad-line); color: var(--fg); border-radius: var(--radius-control); font-size: 13px; }
 .admin-shell .picks { border-radius: var(--radius-control); font-size: 12px; }
 .admin-shell .secret { display: block; }
-.install-command { min-width: 0; margin-block: 1rem; padding: 1rem; border: 0; border-radius: var(--radius-control); background: var(--card-raised); }
+/* 安装命令与地址诊断是表面里的凹槽：--surface-2 底、10px 圆角，与 .secret 代码块同一种井。 */
+.install-command { min-width: 0; margin-block: 1rem; padding: 14px 16px; border: 0; border-radius: var(--radius-popup); background: var(--surface-2); }
 .install-command > strong { display: block; margin-bottom: .5rem; }
 .copyable-text { min-width: 0; }
 .copyable-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; }
@@ -124,13 +132,16 @@ span.node-subtext { margin-right: 8px; }
 .batch-tag-intent { min-width: 64px; color: var(--accent); font-size: 12px; }
 .batch-tag-add { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-top: 16px; }
 .batch-tag-add label { flex: 1; min-width: 160px; }
+/* 弹窗与抽屉：一块浮层表面，头部与底部各用一条发丝线隔开；关闭按钮贴着头部右上角，图标与标题首行对齐。 */
 .admin-modal { width: min(720px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); overflow: auto; overscroll-behavior: contain; border: 0; border-radius: var(--radius-card); padding: 0; color: var(--fg); background: var(--card); box-shadow: var(--shadow-pop); }
 .admin-modal::backdrop { background: var(--scrim); }
-.modal-header { padding: 20px 20px 16px; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--line); }
-.admin-shell .modal-header h2 { font-size: 16px; margin: 0 0 4px; overflow-wrap: anywhere; }
+.modal-header { padding: 18px 20px 16px; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--line); }
+.modal-header > div { min-width: 0; }
+.admin-shell .modal-header h2 { font-size: 16px; line-height: 1.4; margin: 0 0 2px; overflow-wrap: anywhere; }
 .modal-header p { font-size: 12px; color: var(--faint); margin: 0; }
+.modal-header > .icon-button { margin: -6px -8px -6px 0; }
 .modal-body { padding: 20px; }
-.modal-footer { position: sticky; bottom: 0; z-index: 1; padding: 16px 20px; background: var(--card); border-top: 1px solid var(--line); display: flex; justify-content: flex-end; gap: 8px; }
+.modal-footer { position: sticky; bottom: 0; z-index: 1; padding: 14px 20px; background: var(--card); border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; }
 .form-section + .form-section { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--line); }
 .form-section .muted { font-size: 12px; line-height: 1.5; font-weight: 400; color: var(--faint); margin: 6px 0 0; }
 /* 开关：说明在左、开关在右；开关是 40×24 的胶囊，打开时主色。 */
@@ -146,13 +157,14 @@ span.node-subtext { margin-right: 8px; }
 .admin-shell .tags-edit { min-width: 0; }
 .tags-input-row { display: flex; gap: 8px; }
 .tags-input-row .suggest { flex: 1; }
-.address-diagnostics { background: var(--card-raised); border: 0; padding: 14px 16px; border-radius: var(--radius-control); margin-bottom: 18px; }
+.address-diagnostics { background: var(--surface-2); border: 0; padding: 14px 16px; border-radius: var(--radius-popup); margin-bottom: 18px; }
 .address-diagnostics .node-address { flex-wrap: wrap; }
 .address-diagnostics .node-address .address-since { color: var(--muted); font-size: 10px; margin-left: auto; }
-.admin-shell .navigation-drawer { margin: 0; width: min(300px, 88vw); height: 100dvh; max-height: 100dvh; border-radius: 0 var(--radius-card) var(--radius-card) 0; background: var(--bg); animation: drawer-in-left var(--t-med) var(--ease); }
-.navigation-drawer .panel-nav { padding: 0 16px 24px; }
+.admin-shell .navigation-drawer { margin: 0; width: min(300px, 88vw); max-width: 88vw; height: 100dvh; max-height: 100dvh; border-radius: 0 var(--radius-card) var(--radius-card) 0; background: var(--bg); animation: drawer-in-left var(--t-med) var(--ease); }
+.navigation-drawer .modal-header { border-bottom: 0; padding-bottom: 8px; }
+.navigation-drawer .panel-nav { padding: 0 12px 24px; }
 @keyframes drawer-in-left { from { translate: -24px 0; opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .admin-shell *, .admin-shell *::before { animation: none !important; transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .admin-shell *, .admin-shell *::before, .admin-shell *::after { animation: none !important; transition: none !important; } }
 @media (max-width: 1023px) {
   .admin-sidebar { display: none; }
   .admin-workspace { margin-left: 0; }
@@ -199,6 +211,8 @@ tr:hover .row-menu-trigger, .row-menu-trigger[aria-expanded="true"] { color: var
 .row-menu-popup { position: fixed; z-index: 40; min-width: 220px; max-width: calc(100vw - 16px); max-height: calc(100dvh - 16px); overflow: auto; overscroll-behavior: contain; padding: 6px; display: grid; background: var(--card); border: 0; border-radius: var(--radius-popup); box-shadow: var(--shadow-pop); font-size: 13px; line-height: 1.5; }
 .row-menu-popup [role="menuitem"] { display: block; width: 100%; min-height: 32px; padding: 0 8px; border: 0; border-radius: var(--radius-option); background: none; color: var(--fg); font: inherit; text-align: left; line-height: 32px; white-space: nowrap; cursor: pointer; }
 .row-menu-popup [role="menuitem"]:hover, .row-menu-popup [role="menuitem"]:focus-visible { background: var(--hover); outline: none; }
+/* 键盘焦点另加一圈主色内描边：只靠 5% 的悬停底色，焦点对表面不到 3:1。 */
+.row-menu-popup [role="menuitem"]:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
 .row-menu-popup [role="menuitem"]:active { transform: none; }
 .row-menu-popup [role="menuitem"].danger { color: var(--bad-ink); }
 .row-menu-popup [role="menuitem"][aria-disabled="true"] { color: var(--faint); cursor: default; }
@@ -257,15 +271,20 @@ table.events-table td:is([data-label="变化"], [data-label="投递"]) { white-s
 .quick-search-trigger:active:not(:disabled) { transform: none; }
 .quick-search-trigger > svg { width: 16px; height: 16px; flex: none; }
 .quick-search-trigger > kbd { margin-left: auto; display: inline-grid; place-items: center; height: 20px; padding: 0 6px; border-radius: var(--radius-kbd); box-shadow: inset 0 0 0 1px var(--line-2); background: var(--card-raised); color: var(--faint); font: 500 11px/1 var(--font-mono); }
+/* 快速搜索弹窗：靠上而不居中，结果多少都不让输入框跳动；当前结果（方向键移到的那一项）铺主色浅底并在左缘画一条主色竖线，
+   焦点留在输入框时也能看清移到了哪一项。 */
 .admin-modal.quick-search { width: min(560px, calc(100vw - 32px)); margin-top: 12vh; }
+.quick-search .modal-body { padding: 16px 20px 20px; }
 .quick-search input[type="search"] { width: 100%; }
-.quick-search ul { list-style: none; margin: 8px 0 0; padding: 6px 0 0; border-top: 1px solid var(--line); }
+.quick-search ul { list-style: none; margin: 12px 0 0; padding: 8px 0 0; border-top: 1px solid var(--line); display: grid; gap: 2px; }
 .quick-search ul:empty { display: none; }
-.quick-search li a { display: block; padding: 0 12px; line-height: 40px; border-radius: var(--radius-control); color: var(--fg); }
-.quick-search li[aria-selected="true"] a { background: var(--accent-soft); }
+.quick-search li a { display: block; padding: 0 12px; line-height: 40px; border-radius: var(--radius-control); color: var(--fg); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.quick-search li a:hover { color: var(--fg); }
+.quick-search li[aria-selected="true"] a { background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
+.quick-search .modal-body > p { margin: 12px 0 0; }
 @media (max-width: 1023px) { .quick-search-trigger { min-width: 0; } .quick-search-trigger > .search-hint, .quick-search-trigger > kbd { display: none; } }
 /* 分段单选与抽屉中的双列字段。 */
-.form-grid.two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.form-grid.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
 /* 节点管理表（pages/Nodes.tsx）：行高 52px，名称格紧凑排列，操作列只有 ⋯。 */
 .admin-shell table.node-management td { height: 52px; padding: 6px 12px; vertical-align: middle; }
 .admin-shell table.node-management th[data-column="select"], .admin-shell table.node-management td[data-column="select"] { width: 36px; padding-right: 0; }
@@ -339,15 +358,17 @@ table.events-table td:is([data-label="变化"], [data-label="投递"]) { white-s
 /* 节点表里到期日与剩余天数上下两行，列宽固定时不再随机折行。 */
 .node-management .expiry { flex-direction: column; align-items: flex-start; gap: 0; }
 .node-management .expiry-remaining { font-size: 11px; }
-/* 告警规则的启用开关。 */
-.admin-shell input.switch { appearance: none; width: 36px; height: 20px; min-height: 0; padding: 0; border: 0; border-radius: var(--radius-pill); background: var(--control-line); position: relative; cursor: pointer; transition: background-color var(--t-fast) var(--ease); }
-.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--knob); box-shadow: var(--shadow-knob); transition: left var(--t-fast) var(--ease); }
+/* 告警规则的启用开关：与 .switch-field 的开关同一尺寸（40×24，点按目标不小于 24px），圆钮 18px。 */
+.admin-shell input.switch { appearance: none; flex: none; width: 40px; height: 24px; min-height: 0; padding: 0; border: 0; border-radius: var(--radius-pill); background: var(--control-line); position: relative; vertical-align: middle; cursor: pointer; transition: background-color var(--t-fast) var(--ease); }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--knob); box-shadow: var(--shadow-knob); transition: transform var(--t-fast) var(--ease); }
 .admin-shell input.switch:checked { background: var(--accent); }
-.switch:checked::after { left: 18px; }
+.switch:checked::after { transform: translateX(16px); }
 .switch:disabled { opacity: .5; cursor: default; }
 
 /* 空态卡片（components/EmptyState.tsx）：列表为空时代替只有表头的空表。 */
+.admin-shell .empty-state { padding: 40px 20px; text-align: center; overflow-wrap: anywhere; }
 .empty-state p { margin: 0; }
+.admin-shell .empty-state > p:first-child { font-weight: 500; }
 .empty-state p + p { margin-top: 4px; font-size: 13px; }
 /* API token 页的接入方式：每项说明在左、动作在右，窄屏时动作落到说明下方。 */
 .integrations h2 { margin-bottom: 4px; }
@@ -396,13 +417,22 @@ table.events-table td:is([data-label="变化"], [data-label="投递"]) { white-s
 .settings-main > :is(.card, form.card) { margin-bottom: 12px; }
 .settings-main > :last-child { margin-bottom: 0; }
 .settings-main :is(input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.date-segment):not(.file-native), select, textarea) { width: 100%; max-width: 480px; }
+/* 带标题的自绘下拉（.select-field）在设置表单里与输入框同宽；取色器紧凑随内容宽，与主色输入框并排。 */
+.settings-main .select-field:not(.color-picker) { width: 100%; max-width: 480px; }
+/* 主题与 logo 预览图：图片四周画一圈发丝线，浅色图在浅色表面上也有边界。 */
+.admin-shell :is(.theme-preview, .logo-preview) { border-radius: var(--radius-option); box-shadow: 0 0 0 1px var(--line-2); }
 @media (max-width: 900px) { .settings-section { grid-template-columns: minmax(0, 1fr); } }
 
 /* 续费日历（pages/Renewals.tsx）：沿用日期选择器的 .calendar-head / .calendar-grid 结构，格子放大成页面级月历，日号下面
    是当日到期的节点数；数字的颜色与到期列（.expiry）同一组 data-level。 */
 .renewal-calendar { max-width: 760px; }
 .renewal-calendar .calendar-head { margin-bottom: 8px; }
-.renewal-calendar .calendar-grid button { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; height: 64px; padding-top: 6px; font-size: 13px; }
+.renewal-calendar .calendar-grid td { padding: 2px; }
+.renewal-calendar .calendar-grid button { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; height: 64px; padding-top: 6px; border-radius: var(--radius-control); font-size: 13px; }
+/* 有节点到期的日子铺一层凹槽底色，整月扫一眼就能看出哪几天要处理；选中日仍是主色实底。 */
+.renewal-calendar .calendar-grid button:has(.renewal-count):not([aria-pressed="true"]) { background: var(--surface-2); }
+/* 悬停不再加深底色（严重色的计数在凹槽上已接近 4.5:1），改画一圈发丝线。 */
+.renewal-calendar .calendar-grid button:has(.renewal-count):not([aria-pressed="true"]):hover { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line-2); }
 .renewal-count { font-size: 12px; color: var(--muted); }
 .renewal-count[data-level="attention"] { color: var(--warn-ink); }
 .renewal-count[data-level="critical"] { color: var(--bad-ink); }

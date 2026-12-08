@@ -12,6 +12,8 @@ import { RowMenu } from "../components/RowMenu";
 import { Secret } from "../components/Secret";
 import { UserscriptButton } from "../components/UserscriptButton";
 import { Picks } from "../components/Picks";
+import { DateTimeInput } from "../components/DateTimeInput";
+import { Select, type SelectOption } from "../components/Select";
 import { AdminService, TokenPermission, type ApiToken, type CreateApiTokenResponse } from "../gen/heron/v1/admin_pb";
 import { useNodeList } from "../api/useNodeList";
 import { withId } from "../lib/ids";
@@ -20,6 +22,11 @@ import { EmptyState } from "../components/EmptyState";
 import { OperationList } from "../components/OperationList";
 import { downloadText } from "../lib/download";
 import { EXPIRY_PRESETS, expiryText, isExpired, resolveExpiry, type ExpiryChoice } from "../lib/tokenExpiry";
+
+const SCOPE_OPTIONS: readonly SelectOption<string>[] = [
+  { value: "all", label: "全站（包含未来节点）" },
+  { value: "selected", label: "指定节点" },
+];
 
 const permissionChoices = [
   [TokenPermission.CONFIGURE, "监控配置"],
@@ -193,21 +200,19 @@ function ApiTokenDrawer({ opener, initial, now, hubNow, pending, error, onClose,
         <fieldset className="picks"><legend>允许的写操作</legend>
           {permissionChoices.map(([value, label]) => <label key={value}><input type="checkbox" checked={permissions.includes(value)} onChange={(e) => setPermissions((current) => e.target.checked ? [...current, value] : current.filter((p) => p !== value))} />{label}</label>)}
         </fieldset>
-        <label>节点范围<select value={allNodes ? "all" : "selected"} onChange={(e) => setAllNodes(e.target.value === "all")}>
-          <option value="all">全站（包含未来节点）</option><option value="selected">指定节点</option>
-        </select></label>
+        <Select label="节点范围" caption="节点范围" value={allNodes ? "all" : "selected"} options={SCOPE_OPTIONS} onChange={(next) => setAllNodes(next === "all")} />
         {!allNodes && <>
           {nodes.error && errorBanner(nodes.error)}
           <Picks legend="授权节点" items={nodes.data?.nodes ?? []} selected={selected} onChange={setSelected} />
           <p className="muted">未选择节点表示不能访问现有节点。此凭据创建或注册的节点自动纳入范围；标签不改变授权。</p>
         </>}
-        <label>有效期<select value={choice} onChange={(e) => setChoice(e.target.value as ExpiryChoice)}>
-          {editing && <option value="keep">保持当前（{expiryText(initial.expiresAt, now)}）</option>}
-          <option value="never">不过期</option>
-          {EXPIRY_PRESETS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          <option value="custom">自定义</option>
-        </select></label>
-        {choice === "custom" && <label>失效时间<input type="datetime-local" required value={custom} onChange={(e) => setCustom(e.target.value)} /></label>}
+        <Select<ExpiryChoice> label="有效期" caption="有效期" value={choice} onChange={setChoice} options={[
+          ...(editing ? [{ value: "keep" as const, label: `保持当前（${expiryText(initial.expiresAt, now)}）` }] : []),
+          { value: "never" as const, label: "不过期" },
+          ...EXPIRY_PRESETS.map(([value, label]) => ({ value, label })),
+          { value: "custom" as const, label: "自定义" },
+        ]} />
+        {choice === "custom" && <DateTimeInput caption="失效时间" label="失效时间" required value={custom} onChange={setCustom} />}
         <p className="muted">到期后用它的请求立即失效；之后在这里改有效期即可恢复，明文不变。</p>
         <p className="muted">写入支持预览、版本检查和安全重试。不能更新 Hub、执行远程命令、管理 API 凭据或修改通知渠道密钥。</p>
       </div>

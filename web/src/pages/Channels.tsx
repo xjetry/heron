@@ -9,6 +9,7 @@ import { Drawer } from "../components/Modal";
 import { PageHeader } from "../components/PageHeader";
 import { RowMenu } from "../components/RowMenu";
 import { Picks } from "../components/Picks";
+import { Select } from "../components/Select";
 import { AdminService, ChannelKind, type NotifyChannel, type Settings } from "../gen/heron/v1/admin_pb";
 import { CHANNEL_KINDS, MAX_NOTIFY_CHANNELS, NOTIFY_LISTS, channelTarget, labelOf, methodOf, rateLabel } from "../lib/alerts";
 import { withId } from "../lib/ids";
@@ -229,11 +230,7 @@ function ChannelDrawer({ title, submitLabel, initial, original, pending, error, 
                   <label>URL<input type="url" autoComplete="off" required={!keeps}
                     placeholder={keeps ? `已保存 ${original?.webhook?.urlHost ?? ""}，留空保持不变` : "https://"}
                     value={draft.url} onChange={(e) => set({ url: e.target.value })} /></label>
-                  <label>方法
-                    <select value={draft.method} onChange={(e) => set({ method: e.target.value })}>
-                      {METHODS.map((m) => <option key={m} value={m}>{m}</option>)}
-                    </select>
-                  </label>
+                  <Select label="方法" caption="方法" value={draft.method} options={METHODS.map((m) => ({ value: m, label: m }))} onChange={(next) => set({ method: next })} />
                 </div>
                 {saved.length > 0 && (
                   <fieldset className="picks">

@@ -5,6 +5,7 @@ import { errorBanner, queryGate } from "../api/queryGate";
 import { AdminService, OperationPrincipal } from "../gen/heron/v1/admin_pb";
 import { OperationList, PRINCIPAL_LABELS } from "../components/OperationList";
 import { PageHeader } from "../components/PageHeader";
+import { Select } from "../components/Select";
 import { useSyncedSearchParams } from "../lib/useSyncedSearchParams";
 
 // URL 里的主体参数。未知值不退化成"全部主体"——那是放宽筛选；页面直接报错，不发请求。
@@ -40,10 +41,7 @@ export function Operations() {
     <section>
       <PageHeader title="操作记录" description="面板会话、API token 与 hub 自身的每一次写入：谁、从哪里、调了哪个方法、改了哪个对象，以及改动前后的对象快照。快照 90 天后清空，其余字段一直保留；快照不含任何密钥。" />
       <form className="filter-row" role="group" aria-label="筛选" onSubmit={submit}>
-        <label>主体<select value={raw ?? ""} onChange={(e) => set("principal", e.target.value)}>
-          <option value="">全部主体</option>
-          {Object.entries(PRINCIPAL_PARAMS).map(([value, p]) => <option key={value} value={value}>{PRINCIPAL_LABELS[p]}</option>)}
-        </select></label>
+        <Select label="主体" value={raw ?? ""} options={[{ value: "", label: "全部主体" }, ...Object.entries(PRINCIPAL_PARAMS).map(([value, p]) => ({ value, label: PRINCIPAL_LABELS[p] }))]} onChange={(next) => set("principal", next)} />
         <label>动作<input type="search" value={draft} placeholder="例如 update_node" onChange={(e) => setDraft(e.target.value)} /></label>
         <button type="submit">筛选</button>
         {(raw !== null || action !== "") && <button type="button" className="link" onClick={() => { setDraft(""); setParams(new URLSearchParams()); }}>清除筛选</button>}

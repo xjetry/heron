@@ -6,6 +6,7 @@ import { ListApiTokensResponseSchema, TokenPermission, type TokenGrant, type Upd
 import { renderWithAdmin, type AdminImpl } from "../test/harness";
 import { ApiTokens } from "./ApiTokens";
 import { expectEmptyState } from "../test/empty";
+import { chooseOption, selectValue } from "../test/select";
 
 const tokens = create(ListApiTokensResponseSchema, { tokens: [
   { id: 1n, name: "ci", createdAt: 1_700_000_000n, lastUsedAt: 1_700_000_600n },
@@ -34,7 +35,7 @@ it("预授权只提交勾选的操作和指定节点", async () => {
   fireEvent.change(within(form).getByLabelText("名称"), { target: { value: "writer" } });
   fireEvent.click(within(form).getByLabelText("监控配置"));
   fireEvent.click(within(form).getByLabelText("创建节点"));
-  fireEvent.change(within(form).getByLabelText("节点范围"), { target: { value: "selected" } });
+  chooseOption("节点范围", "指定节点", within(form));
   fireEvent.click(await within(form).findByLabelText("边缘节点（#11）"));
   fireEvent.click(within(form).getByRole("button", { name: "创建" }));
   await waitFor(() => expect(grant).toBeDefined());
@@ -267,9 +268,9 @@ it("编辑预填当前授权，保存时整体替换且默认保持有效期", a
   const form = within(screen.getByRole("dialog")).getByRole("form", { name: "编辑 API token" });
   expect(within(form).getByLabelText("名称")).toHaveValue("later");
   expect(within(form).getByLabelText("监控配置")).toBeChecked();
-  expect(within(form).getByLabelText("节点范围")).toHaveValue("selected");
+  expect(selectValue("节点范围", within(form))).toBe("指定节点");
   expect(await within(form).findByLabelText("边缘节点（#11）")).toBeChecked();
-  expect(within(form).getByLabelText("有效期")).toHaveValue("keep");
+  expect(selectValue("有效期", within(form))).toMatch(/^保持当前/);
   fireEvent.click(within(form).getByLabelText("新节点（#12）"));
   fireEvent.click(within(form).getByRole("button", { name: "保存" }));
   await waitFor(() => expect(sent).toBeDefined());
@@ -300,7 +301,7 @@ it("预设从 hub 时刻起算：浏览器时钟偏差不进入请求", async ()
   render({ listApiTokens: async () => timed, updateApiToken: async (req) => { sent = req; return { apiToken: { id: req.id, name: req.name } }; } });
   await openRowAction("gone（#7）", "编辑");
   const form = within(screen.getByRole("dialog")).getByRole("form", { name: "编辑 API token" });
-  fireEvent.change(within(form).getByLabelText("有效期"), { target: { value: "7d" } });
+  chooseOption("有效期", "7 天", within(form));
   fireEvent.click(within(form).getByRole("button", { name: "保存" }));
   await waitFor(() => expect(sent).toBeDefined());
   expect(sent?.expiresAt).toBe(HUB_NOW + 604_800n);
@@ -313,14 +314,14 @@ it("新建默认不过期，选了预设才带有效期", async () => {
     createApiToken: async (req) => { sent.push(req.expiresAt); return { apiToken: { id: 9n, name: req.name }, token: "heron_at_x" }; },
   });
   let form = await openCreate();
-  expect(within(form).getByLabelText("有效期")).toHaveValue("never");
+  expect(selectValue("有效期", within(form))).toBe("不过期");
   fireEvent.change(within(form).getByLabelText("名称"), { target: { value: "a" } });
   fireEvent.click(within(form).getByRole("button", { name: "创建" }));
   await waitFor(() => expect(sent).toEqual([undefined]));
   fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "完成" }));
   form = await openCreate();
   fireEvent.change(within(form).getByLabelText("名称"), { target: { value: "b" } });
-  fireEvent.change(within(form).getByLabelText("有效期"), { target: { value: "1h" } });
+  chooseOption("有效期", "1 小时", within(form));
   fireEvent.click(within(form).getByRole("button", { name: "创建" }));
   await waitFor(() => expect(sent).toEqual([undefined, HUB_NOW + 3600n]));
 });
@@ -343,8 +344,7 @@ it("列表与编辑抽屉对现在的判断一致，都计入取回列表以来�
   await openRowAction("soon（#8）", "编辑");
   expect(within(soon).getByText(/^已过期（/)).toBeInTheDocument();
   expect(soon).toHaveClass("is-expired");
-  const option = within(screen.getByRole("dialog")).getByRole("option", { name: /^保持当前/ });
-  expect(option.textContent).toMatch(/^保持当前（已过期（/);
+  expect(selectValue("有效期", within(screen.getByRole("dialog")))).toMatch(/^保持当前（已过期（/);
 });
 
 it("打开编辑之后 token 有变化时提示重新打开，并刷新列表", async () => {
@@ -372,7 +372,7 @@ it("抽屉自己重绘时不另取时刻：保持当前与列表那一行仍然�
   vi.setSystemTime(1_000_000 + 30_000);
   await openRowAction("soon（#8）", "编辑");
   const form = within(screen.getByRole("dialog")).getByRole("form", { name: "编辑 API token" });
-  const keep = () => within(form).getByRole("option", { name: /^保持当前/ }).textContent;
+  const keep = () => selectValue("有效期", within(form));
   expect(within(soon).getByText(/^至 /)).toBeInTheDocument();
   expect(keep()).toMatch(/^保持当前（至 /);
   // 只改抽屉里的草稿：页面不重绘，列表那一行仍按打开时的时刻写"至"。

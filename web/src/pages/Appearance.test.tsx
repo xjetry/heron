@@ -6,6 +6,7 @@ import { GeoBackend, SettingsSchema, type UpdateSettingsRequest } from "../gen/h
 import { MAX_LOGO_BYTES } from "../lib/appearance";
 import { BUILT_IN_ACCENT } from "../lib/palette";
 import { renderWithAdmin, type AdminImpl } from "../test/harness";
+import { chooseOption, selectTrigger, selectValue } from "../test/select";
 import { statefulHub } from "../test/settingsHub";
 import { Appearance } from "./Appearance";
 
@@ -80,7 +81,7 @@ it("表单显示当前设置，标题留空时提示内置标题", async () => {
   const f = await form();
   expect(f.getByLabelText("标题")).toHaveValue("");
   expect(f.getByLabelText("标题")).toHaveAttribute("placeholder", "服务器状态");
-  expect(f.getByLabelText("明暗")).toHaveValue("dark");
+  expect(selectValue("明暗", f)).toBe("深色");
   expect(f.getByLabelText("主色")).toHaveValue("#123abc");
   expect(f.getByLabelText("自定义 CSS")).toHaveValue("body { margin: 0 }");
 });
@@ -90,7 +91,7 @@ it("保存提交全部外观字段，表单改显 hub 实际保存的值", async
   render({ updateSettings: async (req) => { sent.push(req); return { settings: { ...req.settings!, title: "新标题", accentColor: "#abcdef" } }; } });
   const f = await form();
   fireEvent.change(f.getByLabelText("标题"), { target: { value: " 新标题 " } });
-  fireEvent.change(f.getByLabelText("明暗"), { target: { value: "auto" } });
+  chooseOption("明暗", "跟随访客的系统设置", f);
   fireEvent.change(f.getByLabelText("主色"), { target: { value: "#ABCDEF" } });
   fireEvent.click(f.getByRole("button", { name: "保存" }));
   expect(await f.findByRole("status")).toHaveTextContent("已保存");
@@ -151,7 +152,8 @@ it("保存进行中表单禁用，回显落地后恢复可编辑", async () => {
   fireEvent.change(f.getByLabelText("标题"), { target: { value: "第一次" } });
   fireEvent.click(f.getByRole("button", { name: "保存" }));
   await waitFor(() => expect(f.getByLabelText("标题")).toBeDisabled());
-  for (const label of ["明暗", "主色", "取色", "logo", "自定义 CSS"]) expect(f.getByLabelText(label)).toBeDisabled();
+  for (const label of ["主色", "logo", "自定义 CSS"]) expect(f.getByLabelText(label)).toBeDisabled();
+  for (const label of ["明暗", "取色"]) expect(selectTrigger(label, f)).toBeDisabled();
   expect(f.getByRole("button", { name: "保存" })).toBeDisabled();
   // 按钮禁用之外，submit 自己也不在进行中再发：直接触发 submit 事件验证。
   fireEvent.submit(f.getByRole("button", { name: "保存" }).closest("form")!);
@@ -179,7 +181,7 @@ it("读 logo 期间不能保存，期间的编辑不丢", async () => {
   expect(sent[0].settings).toMatchObject({ title: "读取期间改的", logo: "data:image/png;base64,iVBORw==" });
 });
 
-// 主色为空时取色器显示内置主色；只有选了别的颜色才算设置，原样的兜底色（浏览器关上取色器时可能再报一次）不提交。
+// 主色为空时取色器显示内置主色；只有选了别的颜色才算设置，原样的兜底色（再选一次显示的颜色）不提交。
 it("取色器的兜底色不当成设置提交", async () => {
   const sent: UpdateSettingsRequest[] = [];
   render({
@@ -187,12 +189,17 @@ it("取色器的兜底色不当成设置提交", async () => {
     updateSettings: async (req) => { sent.push(req); return { settings: req.settings }; },
   });
   const f = await form();
-  expect(f.getByLabelText("取色")).toHaveValue(BUILT_IN_ACCENT);
-  fireEvent.change(f.getByLabelText("取色"), { target: { value: BUILT_IN_ACCENT } });
+  const applyHex = (hex: string) => {
+    fireEvent.click(selectTrigger("取色", f));
+    fireEvent.change(f.getByLabelText("取色 十六进制"), { target: { value: hex } });
+    fireEvent.click(f.getByRole("button", { name: "应用" }));
+  };
+  expect(selectValue("取色", f)).toBe(BUILT_IN_ACCENT.toLowerCase());
+  applyHex(BUILT_IN_ACCENT);
   fireEvent.click(f.getByRole("button", { name: "保存" }));
   await waitFor(() => expect(sent).toHaveLength(1));
   expect(sent[0].settings?.accentColor).toBe("");
-  fireEvent.change(f.getByLabelText("取色"), { target: { value: "#00ff00" } });
+  applyHex("#00ff00");
   fireEvent.click(f.getByRole("button", { name: "保存" }));
   await waitFor(() => expect(sent).toHaveLength(2));
   expect(sent[1].settings?.accentColor).toBe("#00ff00");

@@ -8,6 +8,7 @@ import { ProbeKind } from "../gen/heron/v1/types_pb";
 import { renderWithAdmin, type AdminImpl } from "../test/harness";
 import { AlertRules } from "./AlertRules";
 import { expectEmptyState } from "../test/empty";
+import { chooseOption, openSelect, selectValue } from "../test/select";
 
 const nodes = create(ListNodesResponseSchema, { nodes: [{ id: 1n, name: "东京" }, { id: 2n, name: "法兰克福" }] });
 const channels = create(ListNotifyChannelsResponseSchema, { channels: [{ id: 5n, name: "hook", kind: ChannelKind.WEBHOOK }] });
@@ -42,7 +43,7 @@ it("流量规则只提交百分比阈值，编辑与摘要保留阈值", async (
   openRowAction("流量提醒（#21）", "编辑");
   const form = within(screen.getByRole("form", { name: "编辑 流量提醒（#21）" }));
   expect(form.getByLabelText(/流量阈值/)).toHaveValue(80);
-  expect(form.queryByLabelText("探测任务")).toBeNull();
+  expect(form.queryByRole("button", { name: /^探测任务/ })).toBeNull();
   expect(form.queryByLabelText(/持续/)).toBeNull();
   fireEvent.change(form.getByLabelText(/流量阈值/), { target: { value: "100" } });
   fireEvent.click(form.getByRole("button", { name: "保存" }));
@@ -214,11 +215,11 @@ it.each(["指标", "离线", "探测"])("主动切换%s发送新身份，刷新�
   openRowAction(`${original.name}（#${original.id}）`, "编辑");
   const form = screen.getByRole("form", { name: `编辑 ${original.name}（#${original.id}）` });
   if (change === "指标") {
-    fireEvent.change(within(form).getByLabelText("指标"), { target: { value: ProbeMetric.LOSS_PCT } });
+    chooseOption("指标", "丢包率", within(form));
   } else {
-    fireEvent.change(within(form).getByLabelText("类型"), { target: { value: change === "离线" ? AlertKind.OFFLINE : AlertKind.PROBE } });
+    chooseOption("类型", change === "离线" ? "离线" : "探测", within(form));
     if (change === "探测") {
-      fireEvent.change(within(form).getByLabelText("探测任务"), { target: { value: "7" } });
+      chooseOption("探测任务", "ICMP 127.0.0.1", within(form));
       fireEvent.change(within(form).getByLabelText("阈值（%）"), { target: { value: "25" } });
     }
   }
@@ -309,15 +310,30 @@ it("同类型同目标的探测任务按 id 保存第二个", async () => {
   render({ listProbeTasks: async () => duplicate, saveAlertRule: async (req) => { saved.push(req); return {}; } });
   const form = await openCreate();
   fireEvent.change(within(form).getByLabelText("名称"), { target: { value: "同名任务" } });
-  fireEvent.change(within(form).getByLabelText("类型"), { target: { value: String(AlertKind.PROBE) } });
-  const select = within(form).getByLabelText("探测任务");
+  chooseOption("类型", "探测", within(form));
+  const list = openSelect("探测任务", within(form));
   // 带 id 时只命中第二项；名称不含 id 时两项同名，getBy 必须报多个。
-  const option = within(select).getByRole("option", { name: (n) => n === "ICMP 1.1.1.1 #11" || n === "ICMP 1.1.1.1" });
-  fireEvent.change(select, { target: { value: (option as HTMLOptionElement).value } });
+  fireEvent.click(within(list).getByRole("option", { name: (n) => n === "ICMP 1.1.1.1 #11" || n === "ICMP 1.1.1.1" }));
   fireEvent.change(within(form).getByLabelText("阈值（%）"), { target: { value: "10" } });
   fireEvent.click(within(form).getByRole("button", { name: "创建" }));
   await waitFor(() => expect(saved).toHaveLength(1));
   expect(saved[0].rule!.taskId).toBe(11n);
+});
+
+it("探测与证书到期规则未选任务时不提交并提示选择任务", async () => {
+  const saved: SaveAlertRuleRequest[] = [];
+  render({ listProbeTasks: async () => httpsTasks, saveAlertRule: async (req) => { saved.push(req); return {}; } });
+  const form = await openCreate();
+  fireEvent.change(within(form).getByLabelText("名称"), { target: { value: "缺任务" } });
+  for (const kind of ["探测", "证书到期"]) {
+    chooseOption("类型", kind, within(form));
+    fireEvent.submit(form);
+    await act(async () => {});
+    expect(within(form).getByText("请选择探测任务。")).toBeInTheDocument();
+    expect(saved).toHaveLength(0);
+  }
+  chooseOption("探测任务", "HTTP https://example.com/", within(form));
+  expect(within(form).queryByText("请选择探测任务。")).toBeNull();
 });
 
 it("探测规则字段随指标切换单位", async () => {
@@ -325,9 +341,9 @@ it("探测规则字段随指标切换单位", async () => {
   render({ saveAlertRule: async (req) => { saved.push(req); return {}; } });
   const form = await openCreate();
   fireEvent.change(within(form).getByLabelText("名称"), { target: { value: "高延迟" } });
-  fireEvent.change(within(form).getByLabelText("类型"), { target: { value: String(AlertKind.PROBE) } });
-  fireEvent.change(within(form).getByLabelText("探测任务"), { target: { value: "3" } });
-  fireEvent.change(within(form).getByLabelText("指标"), { target: { value: String(ProbeMetric.RTT_MS) } });
+  chooseOption("类型", "探测", within(form));
+  chooseOption("探测任务", "TCP 1.1.1.1:443", within(form));
+  chooseOption("指标", "RTT 均值", within(form));
   fireEvent.change(within(form).getByLabelText("阈值（ms）"), { target: { value: "150" } });
   fireEvent.change(within(form).getByLabelText("连续分钟"), { target: { value: "5" } });
   fireEvent.click(within(form).getByRole("button", { name: "创建" }));
@@ -340,10 +356,10 @@ it("探测规则字段随指标切换单位", async () => {
 async function openRttCreate() {
   const form = await openCreate();
   fireEvent.change(within(form).getByLabelText("名称"), { target: { value: "相对延迟" } });
-  fireEvent.change(within(form).getByLabelText("类型"), { target: { value: String(AlertKind.PROBE) } });
-  fireEvent.change(within(form).getByLabelText("探测任务"), { target: { value: "3" } });
-  fireEvent.change(within(form).getByLabelText("指标"), { target: { value: String(ProbeMetric.RTT_MS) } });
-  fireEvent.change(within(form).getByLabelText("判定方式"), { target: { value: String(RttMode.RELATIVE) } });
+  chooseOption("类型", "探测", within(form));
+  chooseOption("探测任务", "TCP 1.1.1.1:443", within(form));
+  chooseOption("指标", "RTT 均值", within(form));
+  chooseOption("判定方式", "相对基线", within(form));
   return form;
 }
 
@@ -371,7 +387,7 @@ it("相对基线（固定）只发固定基线，窗口与桶数为 0", async ()
   const saved: SaveAlertRuleRequest[] = [];
   render({ saveAlertRule: async (req) => { saved.push(req); return {}; } });
   const form = await openRttCreate();
-  fireEvent.change(within(form).getByLabelText("基线来源"), { target: { value: String(BaselineMode.FIXED) } });
+  chooseOption("基线来源", "固定基线", within(form));
   expect(within(form).queryByLabelText("基线窗口（分钟）")).toBeNull();
   fireEvent.change(within(form).getByLabelText("固定基线（ms）"), { target: { value: "42.5" } });
   fireEvent.click(within(form).getByRole("button", { name: "创建" }));
@@ -420,7 +436,7 @@ it("编辑回填并去掉已删除节点", async () => {
   await screen.findByRole("button", { name: "更多操作 丢包（#8）" });
   openRowAction("丢包（#8）", "编辑");
   const form = screen.getByRole("form", { name: "编辑 丢包（#8）" });
-  expect(within(form).getByLabelText("探测任务")).toHaveValue("3");
+  expect(selectValue("探测任务", within(form))).toBe("TCP 1.1.1.1:443");
   expect(within(form).getByLabelText("阈值（%）")).toHaveValue(50);
   expect(within(form).getByRole("radio", { name: "全部节点" })).not.toBeChecked();
   expect(within(form).getByLabelText("东京（#1）")).toBeChecked();
@@ -550,9 +566,9 @@ it("新建到期规则只发提前天数，默认 7 天", async () => {
   render({ saveAlertRule: async (req) => { saved.push(req); return {}; } });
   const form = await openCreate();
   fireEvent.change(within(form).getByLabelText("名称"), { target: { value: "续费提醒" } });
-  fireEvent.change(within(form).getByLabelText("类型"), { target: { value: String(AlertKind.EXPIRY) } });
+  chooseOption("类型", "到期", within(form));
   expect(within(form).getByLabelText("提前天数")).toHaveValue(7);
-  expect(within(form).queryByLabelText("探测任务")).toBeNull();
+  expect(within(form).queryByRole("button", { name: /^探测任务/ })).toBeNull();
   fireEvent.change(within(form).getByLabelText("提前天数"), { target: { value: "30" } });
   fireEvent.click(within(form).getByRole("button", { name: "创建" }));
   await waitFor(() => expect(saved).toHaveLength(1));
@@ -566,7 +582,7 @@ it("提前天数超出 1–365 时表单不提交", async () => {
   render({ saveAlertRule: async (req) => { saved.push(req); return {}; } });
   const form = await openCreate();
   fireEvent.change(within(form).getByLabelText("名称"), { target: { value: "越界" } });
-  fireEvent.change(within(form).getByLabelText("类型"), { target: { value: String(AlertKind.EXPIRY) } });
+  chooseOption("类型", "到期", within(form));
   for (const value of ["0", "366", ""]) {
     fireEvent.change(within(form).getByLabelText("提前天数"), { target: { value } });
     fireEvent.click(within(form).getByRole("button", { name: "创建" }));
@@ -596,7 +612,7 @@ it("到期规则改成离线时不再带提前天数", async () => {
   await screen.findByRole("button", { name: "更多操作 续费（#12）" });
   openRowAction("续费（#12）", "编辑");
   const form = screen.getByRole("form", { name: "编辑 续费（#12）" });
-  fireEvent.change(within(form).getByLabelText("类型"), { target: { value: String(AlertKind.OFFLINE) } });
+  chooseOption("类型", "离线", within(form));
   fireEvent.click(within(form).getByRole("button", { name: "保存" }));
   await waitFor(() => expect(saved).toHaveLength(1));
   expect({ kind: saved[0].rule!.kind, daysBefore: saved[0].rule!.daysBefore }).toEqual({ kind: AlertKind.OFFLINE, daysBefore: 0 });
@@ -611,7 +627,7 @@ it("探测规则改成到期时只带提前天数", async () => {
   await screen.findByRole("button", { name: "更多操作 延迟（#10）" });
   openRowAction("延迟（#10）", "编辑");
   const form = screen.getByRole("form", { name: "编辑 延迟（#10）" });
-  fireEvent.change(within(form).getByLabelText("类型"), { target: { value: String(AlertKind.EXPIRY) } });
+  chooseOption("类型", "到期", within(form));
   fireEvent.click(within(form).getByRole("button", { name: "保存" }));
   await waitFor(() => expect(saved).toHaveLength(1));
   expect(saved[0].rule).toEqual({ ...rttRules.rules[0], channelIds: [5n], kind: AlertKind.EXPIRY,
@@ -633,12 +649,12 @@ it("新建证书到期规则只列 HTTPS 任务，发任务与提前天数", asy
   render({ listProbeTasks: async () => httpsTasks, saveAlertRule: async (req) => { saved.push(req); return {}; } });
   const form = await openCreate();
   fireEvent.change(within(form).getByLabelText("名称"), { target: { value: "证书提醒" } });
-  fireEvent.change(within(form).getByLabelText("类型"), { target: { value: String(AlertKind.CERT_EXPIRY) } });
-  const select = within(form).getByLabelText("探测任务");
-  expect(within(select).getAllByRole("option").map((o) => o.textContent)).toEqual(["选择任务", "HTTP https://example.com/"]);
+  chooseOption("类型", "证书到期", within(form));
+  const list = openSelect("探测任务", within(form));
+  expect(within(list).getAllByRole("option").map((o) => o.textContent)).toEqual(["选择任务", "HTTP https://example.com/"]);
+  fireEvent.click(within(list).getByRole("option", { name: "HTTP https://example.com/" }));
   expect(within(form).getByLabelText("提前天数")).toHaveValue(7);
-  expect(within(form).queryByLabelText("指标")).toBeNull();
-  fireEvent.change(select, { target: { value: "5" } });
+  expect(within(form).queryByRole("button", { name: /^指标/ })).toBeNull();
   fireEvent.change(within(form).getByLabelText("提前天数"), { target: { value: "30" } });
   fireEvent.click(within(form).getByRole("button", { name: "创建" }));
   await waitFor(() => expect(saved).toHaveLength(1));
@@ -656,7 +672,7 @@ it("列表写出证书到期的条件与状态，编辑带回任务与提前天�
   expect(row.getByRole("cell", { name: "触发：东京" })).toBeInTheDocument();
   openRowAction("证书（#13）", "编辑");
   const form = screen.getByRole("form", { name: "编辑 证书（#13）" });
-  expect(within(form).getByLabelText("探测任务")).toHaveValue("5");
+  expect(selectValue("探测任务", within(form))).toBe("HTTP https://example.com/");
   expect(within(form).getByLabelText("提前天数")).toHaveValue(14);
   fireEvent.change(within(form).getByLabelText("名称"), { target: { value: "证书提醒" } });
   fireEvent.click(within(form).getByRole("button", { name: "保存" }));

@@ -8,6 +8,7 @@ import { Drawer } from "../components/Modal";
 import { PageHeader } from "../components/PageHeader";
 import { RowMenu } from "../components/RowMenu";
 import { Picks } from "../components/Picks";
+import { Select, type SelectOption } from "../components/Select";
 import { NodeAssignment, assignmentValid, type NodeSelection } from "../components/NodeAssignment";
 import { AdminService, AlertKind, BaselineMode, ProbeMetric, ResourceMetric, RttMode, type AlertRule, type Node, type NotifyChannel, type ProbeTaskDetail } from "../gen/heron/v1/admin_pb";
 import { useNodeList } from "../api/useNodeList";
@@ -207,11 +208,15 @@ type Lists = { nodes: Node[]; channels: NotifyChannel[]; tasks: ProbeTaskDetail[
 
 // 同类型同目标没有唯一约束。只在这份下拉里碰撞的标签追加编号，否则两个任务无法区分，选错会盯住另一个任务。
 // httpsOnly 只列 https:// 的 HTTP 任务：证书到期规则只能挂在它们上面（hub 的 requireHTTPSProbeTask 同样裁决）。
-function taskOptions(tasks: ProbeTaskDetail[], httpsOnly = false) {
+function enumOptions<T extends number>(entries: readonly { value: T; label: string }[]): SelectOption<string>[] {
+  return entries.map(({ value, label }) => ({ value: String(value), label }));
+}
+
+function taskOptions(tasks: ProbeTaskDetail[], httpsOnly = false): SelectOption<string>[] {
   const listed = tasks.flatMap((d) => (d.task ? [d.task] : []))
     .filter((t) => !httpsOnly || isHTTPSTarget(t.kind, t.target));
   const labels = taskLabels(listed.map((t) => t.id), tasks);
-  return listed.map((t, i) => <option key={String(t.id)} value={String(t.id)}>{labels[i]}</option>);
+  return [{ value: "", label: "选择任务" }, ...listed.map((t, i) => ({ value: String(t.id), label: labels[i] }))];
 }
 
 // ruleId 是正在编辑的规则（新建为 0n）：通知样例随草稿一起发出，hub 只在自适应基线的规则上用它读已保存规则的基线。
@@ -224,8 +229,12 @@ function AlertRuleDrawer({ title, submitLabel, ruleId, nodes, channels, tasks, i
   const probe = draft.kind === AlertKind.PROBE;
   const loss = draft.metric === ProbeMetric.LOSS_PCT;
   const relative = !loss && draft.rttMode === RttMode.RELATIVE;
+  // 自绘下拉没有原生 required：需要探测任务的类型在任务未选时由这里拦下提交。
+  const [taskTried, setTaskTried] = useState(false);
+  const taskNeeded = probe || draft.kind === AlertKind.CERT_EXPIRY;
   const handle = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (taskNeeded && draft.taskId === "") { setTaskTried(true); return; }
     if (!e.currentTarget.checkValidity()) return;
     if (!assignmentValid(draft)) return;
     onSubmit(draft);
@@ -238,11 +247,7 @@ function AlertRuleDrawer({ title, submitLabel, ruleId, nodes, channels, tasks, i
       <fieldset className="bare" disabled={pending}>
       <div className="row">
         <label>名称<input required value={draft.name} onChange={(e) => set({ name: e.target.value })} /></label>
-        <label>类型
-          <select value={draft.kind} onChange={(e) => set({ kind: Number(e.target.value) })}>
-            {ALERT_KINDS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
-          </select>
-        </label>
+        <Select label="类型" caption="类型" value={String(draft.kind)} options={enumOptions(ALERT_KINDS)} onChange={(next) => set({ kind: Number(next) })} />
         <label className="inline"><input type="checkbox" checked={draft.enabled} onChange={(e) => set({ enabled: e.target.checked })} />启用</label>
       </div>
       {draft.kind === AlertKind.EXPIRY ? (
@@ -255,12 +260,7 @@ function AlertRuleDrawer({ title, submitLabel, ruleId, nodes, channels, tasks, i
       ) : draft.kind === AlertKind.CERT_EXPIRY ? (
         <>
           <div className="row">
-            <label>探测任务
-              <select required value={draft.taskId} onChange={(e) => set({ taskId: e.target.value })}>
-                <option value="">选择任务</option>
-                {taskOptions(tasks, true)}
-              </select>
-            </label>
+            <Select label="探测任务" caption="探测任务" value={draft.taskId} options={taskOptions(tasks, true)} onChange={(next) => set({ taskId: next })} />
             <label>提前天数<input type="number" required min={1} max={365} step={1} value={draft.daysBefore} onChange={(e) => set({ daysBefore: e.target.value })} /></label>
           </div>
           <p className="muted">任务的证书到期日距今不超过提前天数即触发（已过期的也算）；证书更换使到期日落到范围之外，或调小提前天数使它落到范围之外，即恢复。证书到期日由 HTTPS 探测握手成功时顺带带回（每任务每小时至多一次）。保存后立即评估，此后在 hub 启动时、hub 时区的每个日界与证书观测变化时评估。</p>
@@ -271,22 +271,9 @@ function AlertRuleDrawer({ title, submitLabel, ruleId, nodes, channels, tasks, i
         <ResourceFields draft={draft} set={set} />
       ) : probe ? (
         <div className="row">
-          <label>探测任务
-            <select required value={draft.taskId} onChange={(e) => set({ taskId: e.target.value })}>
-              <option value="">选择任务</option>
-              {taskOptions(tasks)}
-            </select>
-          </label>
-          <label>指标
-            <select value={draft.metric} onChange={(e) => set({ metric: Number(e.target.value) })}>
-              {PROBE_METRICS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
-            </select>
-          </label>
-          {!loss && <label>判定方式
-            <select value={draft.rttMode} onChange={(e) => set({ rttMode: Number(e.target.value) })}>
-              {RTT_MODES.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
-            </select>
-          </label>}
+          <Select label="探测任务" caption="探测任务" value={draft.taskId} options={taskOptions(tasks)} onChange={(next) => set({ taskId: next })} />
+          <Select label="指标" caption="指标" value={String(draft.metric)} options={enumOptions(PROBE_METRICS)} onChange={(next) => set({ metric: Number(next) })} />
+          {!loss && <Select label="判定方式" caption="判定方式" value={String(draft.rttMode)} options={enumOptions(RTT_MODES)} onChange={(next) => set({ rttMode: Number(next) })} />}
           {!relative && <label>阈值（{loss ? "%" : "ms"}）<input type="number" required step="any" min={0} max={loss ? 100 : undefined}
             value={draft.threshold} onChange={(e) => set({ threshold: e.target.value })} /></label>}
           <label>连续分钟<input type="number" required min={1} max={60} value={draft.forMinutes} onChange={(e) => set({ forMinutes: e.target.value })} /></label>
@@ -294,6 +281,7 @@ function AlertRuleDrawer({ title, submitLabel, ruleId, nodes, channels, tasks, i
       ) : (
         <p className="muted">节点超过离线宽限期未上报即触发，收到上报即恢复；宽限期在节点页按节点设置，未设置时取 hub 的 HERON_OFFLINE_AFTER。</p>
       )}
+      {taskNeeded && taskTried && draft.taskId === "" && <p className="error">请选择探测任务。</p>}
       {probe && relative && <RelativeFields draft={draft} set={set} />}
       <NodeAssignment nodes={nodes} value={draft} onChange={set} legend="作用域节点" noun="作用域" />
       {probe && <p className="muted">探测规则只在既属于作用域、又分配了该任务的节点上评估。</p>}
@@ -314,6 +302,7 @@ function AlertRuleDrawer({ title, submitLabel, ruleId, nodes, channels, tasks, i
 }
 
 type Phase = "firing" | "recovered";
+const PHASE_OPTIONS: readonly SelectOption<Phase>[] = [{ value: "firing", label: "触发" }, { value: "recovered", label: "恢复" }];
 
 // 通知样例：按编辑中的草稿（不必先保存）与所选样例节点、阶段，预览各关联渠道会收到的请求，或向它们真实发送一条测试消息。
 // 两个请求都只带渠道 id，hub 只认已保存的渠道（PreviewAlertNotification 的说明）；草稿的字段错误由 hub 按保存同一套校验
@@ -336,13 +325,8 @@ function NotificationSample({ rule, nodes, channels }: { rule: () => ReturnType<
     <fieldset>
       <legend>通知样例</legend>
       <div className="row">
-        <label>样例节点<select value={nodeId === undefined ? "" : String(nodeId)} onChange={(e) => setNodeId(BigInt(e.target.value))}>
-          {nodes.map((n) => <option key={String(n.id)} value={String(n.id)}>{n.name}</option>)}
-        </select></label>
-        <label>阶段<select value={phase} onChange={(e) => setPhase(e.target.value as Phase)}>
-          <option value="firing">触发</option>
-          <option value="recovered">恢复</option>
-        </select></label>
+        <Select label="样例节点" caption="样例节点" value={nodeId === undefined ? "" : String(nodeId)} options={nodes.map((n) => ({ value: String(n.id), label: n.name }))} onChange={(next) => setNodeId(BigInt(next))} />
+        <Select<Phase> label="阶段" caption="阶段" value={phase} options={PHASE_OPTIONS} onChange={setPhase} />
         <button type="button" disabled={!ready} onClick={() => run("preview")}>预览</button>
         <button type="button" disabled={!ready} onClick={() => run("test")}>发送测试</button>
       </div>
@@ -370,9 +354,7 @@ function RelativeFields({ draft, set }: { draft: Draft; set: (patch: Partial<Dra
   return (
     <>
       <div className="row">
-        <label>基线来源<select value={draft.baselineMode} onChange={(e) => set({ baselineMode: Number(e.target.value) })}>
-          {BASELINE_MODES.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
-        </select></label>
+        <Select label="基线来源" caption="基线来源" value={String(draft.baselineMode)} options={enumOptions(BASELINE_MODES)} onChange={(next) => set({ baselineMode: Number(next) })} />
         {adaptive ? <>
           <label>基线窗口（分钟）<input type="number" required step="any" min={Number(draft.forMinutes) || 1} max={RELATIVE_LIMITS.windowMaxMinutes} value={draft.baselineWindowMinutes} onChange={(e) => set({ baselineWindowMinutes: e.target.value })} /></label>
           <label>最少桶数<input type="number" required step={1} min={1} value={draft.baselineMinSamples} onChange={(e) => set({ baselineMinSamples: e.target.value })} /></label>
@@ -402,9 +384,7 @@ function ResourceFields({ draft, set }: { draft: Draft; set: (patch: Partial<Dra
   return (
     <>
       <div className="row">
-        <label>资源指标<select value={draft.resourceMetric} onChange={(e) => set({ resourceMetric: Number(e.target.value) })}>
-          {RESOURCE_METRICS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
-        </select></label>
+        <Select label="资源指标" caption="资源指标" value={String(draft.resourceMetric)} options={enumOptions(RESOURCE_METRICS)} onChange={(next) => set({ resourceMetric: Number(next) })} />
         <label>触发阈值（{unitLabel}）<input type="number" required step="any" min={0} max={max} value={draft.threshold} onChange={(e) => set({ threshold: e.target.value })} /></label>
         <label>恢复阈值（{unitLabel}）<input type="number" required step="any" min={0} max={max} value={draft.recoveryThreshold} onChange={(e) => set({ recoveryThreshold: e.target.value })} /></label>
         <label>连续分钟<input type="number" required min={1} max={60} value={draft.forMinutes} onChange={(e) => set({ forMinutes: e.target.value })} /></label>

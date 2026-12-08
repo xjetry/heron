@@ -1,7 +1,14 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { anyUnpack } from "@bufbuild/protobuf/wkt";
 import { AdminService, TokenPermission, UpdateNodeResponseSchema, type ExecuteChangeRequestSchema } from "../src/gen/heron/v1/admin_pb";
+import type { Locator } from "@playwright/test";
 import { expect, login, must, mustField, rpc, test } from "./fixtures";
+
+// 自绘下拉：点触发按钮（名字以 label 开头），再点浮层里名字含 option 的项。
+async function choose(scope: Locator, label: string, option: string) {
+  await scope.getByRole("button", { name: new RegExp(`^${label}`) }).click();
+  await scope.getByRole("listbox", { name: label, exact: true }).getByRole("option", { name: option }).click();
+}
 
 test("限定节点凭据的创建、预览、写入、重试、回执和吊销", async ({ page, browserName, hub }, testInfo) => {
   await page.goto("/admin/login");
@@ -18,7 +25,7 @@ test("限定节点凭据的创建、预览、写入、重试、回执和吊销",
   const form = page.getByRole("form", { name: "新建 API token" });
   await form.getByLabel("名称", { exact: true }).fill(name);
   await form.getByLabel("监控配置", { exact: true }).check();
-  await form.getByLabel("节点范围").selectOption("selected");
+  await choose(form, "节点范围", "指定节点");
   await form.getByLabel(`${name}-allowed（#${ids[0]}）`, { exact: true }).check();
   await form.getByRole("button", { name: "创建", exact: true }).click();
   const secret = page.locator("code.secret");
@@ -92,7 +99,7 @@ test("编辑授权不换明文：条件读取看到新范围，过期后改有�
   await page.getByRole("button", { name: "新建 API token", exact: true }).click();
   const form = page.getByRole("form", { name: "新建 API token" });
   await form.getByLabel("名称", { exact: true }).fill(name);
-  await form.getByLabel("节点范围").selectOption("selected");
+  await choose(form, "节点范围", "指定节点");
   await form.getByRole("button", { name: "创建", exact: true }).click();
   const secret = page.locator("code.secret");
   await expect(secret).toBeVisible();
@@ -112,8 +119,8 @@ test("编辑授权不换明文：条件读取看到新范围，过期后改有�
     return page.getByRole("form", { name: "编辑 API token" });
   };
   let editor = await edit();
-  await editor.getByLabel("节点范围").selectOption("all");
-  await editor.getByLabel("有效期").selectOption("1h");
+  await choose(editor, "节点范围", "全站");
+  await choose(editor, "有效期", "1 小时");
   await editor.getByRole("button", { name: "保存", exact: true }).click();
   await expect(editor).toHaveCount(0);
   const second = must(await rpc(page, AdminService.method.listNodes, { knownRevision: first.revision }, token));
@@ -127,18 +134,20 @@ test("编辑授权不换明文：条件读取看到新范围，过期后改有�
     expect(Number(caller.caller.value.expiresAt) - Number(listed.now)).toBeGreaterThan(3500);
   }
 
-  // 改到过去即过期，同一明文得 401；再改到未来即恢复。datetime-local 按浏览器时区解释，hub 按 UTC 写出：本地
+  // 改到过去即过期，同一明文得 401；再改到未来即恢复。失效时间按浏览器时区解释，hub 按 UTC 写出：本地
   // 2000-01-01T00:00 在 UTC−12 到 UTC+14 之间换成 UTC 后落在 1999-12-31 或 2000-01-01。
   editor = await edit();
-  await editor.getByLabel("有效期").selectOption("custom");
-  await editor.getByLabel("失效时间").fill("2000-01-01T00:00");
+  await choose(editor, "有效期", "自定义");
+  for (const [segment, text] of [["日期 年", "2000"], ["日期 月", "01"], ["日期 日", "01"], ["时刻 时", "00"], ["时刻 分", "00"]]) {
+    await editor.getByRole("textbox", { name: `失效时间 ${segment}`, exact: true }).fill(text);
+  }
   await editor.getByRole("button", { name: "保存", exact: true }).click();
   await expect(editor).toHaveCount(0);
   await expect(page.getByRole("row", { name: new RegExp(name) })).toContainText("已过期");
   const expired = await rpc(page, AdminService.method.listNodes, {}, token);
   expect(expired).toMatchObject({ ok: false, status: 401, error: { code: "unauthenticated", message: expect.stringMatching(/^API token expired at (1999-12-31|2000-01-01)T/) } });
   editor = await edit();
-  await editor.getByLabel("有效期").selectOption("1d");
+  await choose(editor, "有效期", "1 天");
   await editor.getByRole("button", { name: "保存", exact: true }).click();
   await expect(editor).toHaveCount(0);
   must(await rpc(page, AdminService.method.listNodes, {}, token));

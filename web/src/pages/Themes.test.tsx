@@ -7,6 +7,7 @@ import { AdminService, ListThemesResponseSchema } from "../gen/heron/v1/admin_pb
 import { renderWithAdmin, type AdminImpl } from "../test/harness";
 import { Themes } from "./Themes";
 import { expectEmptyState } from "../test/empty";
+import { chooseOption, openSelect, selectValue } from "../test/select";
 
 const current = "a".repeat(64), previous = "b".repeat(64), available = "c".repeat(64), legacy = "d".repeat(64);
 const label = (name: string, id: string, version: string, digest: string) => `${name}（${id}）${version} [${digest.slice(0, 12)}]`;
@@ -138,8 +139,9 @@ it.each(["启用", "删除", "上传", "GitHub 安装"])("%s成功后移除已�
   if (operation === "GitHub 安装") {
     fireEvent.change(screen.getByLabelText("GitHub 仓库或 Release 链接"), { target: { value: "owner/theme" } });
     fireEvent.click(screen.getByRole("button", { name: "查询版本" }));
-    fireEvent.change(await screen.findByLabelText("Release 版本"), { target: { value: "v1" } });
-    fireEvent.change(screen.getByLabelText("ZIP 资产"), { target: { value: "1" } });
+    await screen.findByRole("button", { name: /^Release 版本/ });
+    chooseOption("Release 版本", /\(v1\)/);
+    chooseOption("ZIP 资产", /^theme\.zip/);
     fireEvent.click(screen.getByRole("button", { name: "安装所选资产" }));
   }
   await waitFor(() => expect(screen.queryByRole("link", { name: "打开沙箱预览" })).toBeNull());
@@ -180,8 +182,8 @@ it("上传发送原包和更新目标，刷新列表与备份但不自动启用"
   const { queryClient } = render({ uploadTheme: upload, enableTheme: enable });
   await screen.findByRole("img", { name: "Dark 预览图" });
   const invalidate = vi.spyOn(queryClient, "invalidateQueries"), form = pick([80, 75, 3, 4]);
-  fireEvent.change(within(form).getByLabelText("用途"), { target: { value: "dark" } });
-  expect(within(form).getAllByRole("option")).toHaveLength(4);
+  expect(within(openSelect("用途", within(form))).getAllByRole("option")).toHaveLength(4);
+  fireEvent.click(screen.getByRole("option", { name: /^更新 Dark（dark）/ }));
   fireEvent.click(within(form).getByRole("button", { name: "上传" }));
   expect(await screen.findByRole("status")).toHaveTextContent("已安装 Dark（dark）版本 1.3，尚未启用");
   expect(upload).toHaveBeenCalledWith(expect.objectContaining({ package: new Uint8Array([80, 75, 3, 4]), expectId: "dark" }), expect.anything());
@@ -208,23 +210,23 @@ it("GitHub 必须显式选择版本和资产，切换版本或仓库清除旧选
   render({ listThemeReleases: lookup, installThemeRelease: install });
   fireEvent.change(await screen.findByLabelText("GitHub 仓库或 Release 链接"), { target: { value: "owner/theme" } });
   fireEvent.click(screen.getByRole("button", { name: "查询版本" }));
-  const select = await screen.findByLabelText("Release 版本");
+  await screen.findByRole("button", { name: /^Release 版本/ });
   expect(screen.getByRole("button", { name: "安装所选资产" })).toBeDisabled();
-  fireEvent.change(select, { target: { value: "v2" } });
-  expect(screen.getByRole("option", { name: /Beta.*预发布/ })).toBeInTheDocument();
+  chooseOption("Release 版本", /Beta.*预发布/);
+  expect(selectValue("Release 版本")).toMatch(/Beta.*预发布/);
   expect(screen.getByRole("button", { name: "安装所选资产" })).toBeDisabled();
-  fireEvent.change(screen.getByLabelText("ZIP 资产"), { target: { value: "8" } });
-  fireEvent.change(select, { target: { value: "v1" } });
-  expect(screen.getByLabelText("ZIP 资产")).toHaveValue("");
+  chooseOption("ZIP 资产", /^extra\.zip/);
+  chooseOption("Release 版本", /^Stable/);
+  expect(selectValue("ZIP 资产")).toBe("请选择资产");
   expect(screen.getByRole("button", { name: "安装所选资产" })).toBeDisabled();
-  fireEvent.change(screen.getByLabelText("ZIP 资产"), { target: { value: "9" } });
-  fireEvent.change(screen.getByLabelText("GitHub 安装用途"), { target: { value: "plain" } });
+  chooseOption("ZIP 资产", /^stable\.zip/);
+  chooseOption("GitHub 安装用途", /^更新 Plain（plain）/);
   fireEvent.click(screen.getByRole("button", { name: "安装所选资产" }));
   expect(await screen.findByRole("status")).toHaveTextContent("已安装 Plain（plain）版本 0.2，尚未启用");
   expect(lookup).toHaveBeenCalledWith(expect.objectContaining({ repository: "owner/theme" }), expect.anything());
   expect(install).toHaveBeenCalledWith(expect.objectContaining({ repository: "owner/theme", tag: "v1", assetId: 9n, expectId: "plain" }), expect.anything());
   fireEvent.change(screen.getByLabelText("GitHub 仓库或 Release 链接"), { target: { value: "other/theme" } });
-  expect(screen.queryByLabelText("Release 版本")).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Release 版本/ })).toBeNull();
 });
 
 it("GitHub 空版本、无资产和超限资产均明确提示", async () => {
@@ -235,10 +237,12 @@ it("GitHub 空版本、无资产和超限资产均明确提示", async () => {
   expect(await screen.findByText("没有公开的 Release。可上传作者提供的已构建主题包。")).toBeVisible();
   empty = false;
   fireEvent.click(screen.getByRole("button", { name: "查询版本" }));
-  fireEvent.change(await screen.findByLabelText("Release 版本"), { target: { value: "v1" } });
+  await screen.findByRole("button", { name: /^Release 版本/ });
+  chooseOption("Release 版本", /\(v1\)/);
   expect(screen.getByText("这个版本没有 ZIP 资产；GitHub 自动生成的源码归档不能安装。")).toBeVisible();
-  fireEvent.change(screen.getByLabelText("Release 版本"), { target: { value: "v2" } });
-  expect(screen.getByRole("option", { name: /large.zip.*超过 8 MiB/ })).toBeDisabled();
+  chooseOption("Release 版本", /\(v2\)/);
+  openSelect("ZIP 资产");
+  expect(screen.getByRole("option", { name: /large.zip.*超过 8 MiB/ })).toHaveAttribute("aria-disabled", "true");
 });
 
 it("GitHub 限流错误不会隐藏当前主题", async () => {
