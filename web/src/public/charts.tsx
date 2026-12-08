@@ -17,13 +17,14 @@ export function Quantity({ text, className }: { text: string; className?: string
 }
 
 // 速率：方向箭头（下行蓝、上行橙，不随主色）加数值。读屏读出「下行 3.5 MiB/s」。
+// 数值与单位各占一个定宽盒（.flow-n 右对齐、.flow-unit 左对齐），读数变化时两侧内容不跟着左右移动。
 export function Flow({ dir, bps, large = false }: { dir: "down" | "up"; bps: number | bigint | undefined; large?: boolean }) {
   const [value, unit] = bps === undefined ? ["–", ""] : split(bytes(bps));
   return (
     <span className="flow" data-dir={dir} data-size={large ? "large" : undefined}>
       <span className="flow-icon"><Glyph name={dir === "down" ? "arrow-down" : "arrow-up"} size={12} /></span>
       <span className="sr-only">{dir === "down" ? "下行" : "上行"} </span>
-      <span className="flow-value">{value}{unit && <span className="flow-unit">{unit}/s</span>}</span>
+      <span className="flow-value"><span className="flow-n">{value}</span>{unit && <span className="flow-unit">{unit}/s</span>}</span>
     </span>
   );
 }

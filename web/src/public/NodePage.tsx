@@ -4,6 +4,7 @@ import { errorBanner, queryGate } from "../api/queryGate";
 import { NowGrid } from "../components/NowGrid";
 import { AddressFamilies } from "../components/AddressFamilies";
 import { CountryBadge } from "../components/CountryBadge";
+import { Glyph } from "../components/Glyph";
 import { MetricCharts, ProbeTaskCharts, RangePicker, useHistory, type HistoryMethods } from "../components/History";
 import { StatusBadge } from "../components/StatusBadge";
 import { PublicService, type PublicNode } from "../gen/heron/v1/public_pb";
@@ -42,6 +43,7 @@ function NodeContent({ node, now, error }: { node: PublicNode; now: number; erro
       {errorBanner(error, history.metrics.error, history.probes.error)}
       <header className="node-head">
         <div className="node-head-title">
+          <Link to="/" className="node-back" aria-label="返回总览" title="返回总览"><Glyph name="arrow-left" /></Link>
           <h1>{node.name}</h1>
           {node.country && <CountryBadge code={node.country} />}
           <AddressFamilies network={f?.network} />
