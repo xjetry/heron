@@ -85,6 +85,31 @@ var migrations = map[int]func(*sql.Tx) error{
 	57: execAll(append(append([]string{}, migrationV57Config...), migrationV57Trigger...)),
 	58: execAll(migrationV58Config),
 	59: migrateV59Config,
+	60: execAll(append(append([]string{}, migrationV60Config...), migrationV60Trigger...)),
+}
+
+// v60：节点的附加地址一列（含义见 schema.go 的 ddlNode），只在配置层，迁移与配置快照共用。旧行取列默认值空串，
+// 即没有附加地址。回滚边界同其它迁移：写入后 schema 59 的二进制不能直接启动，回退须恢复升级前的自动备份。
+var migrationV60Config = []string{
+	`ALTER TABLE node ADD COLUMN extra_addresses TEXT NOT NULL DEFAULT ''`,
+}
+
+// 这一列出现在 Node 里，改动要推进节点资料版本（ddlNodeListRevision）：重建 node 的更新触发器，WHEN 条件在 v57 的
+// 基础上加这一列。触发器属于运行态，配置快照不带，所以与 migrationV60Config 分开。
+var migrationV60Trigger = []string{
+	`DROP TRIGGER node_list_revision_node_update`,
+	`CREATE TRIGGER node_list_revision_node_update AFTER UPDATE ON node WHEN
+  OLD.id IS NOT NEW.id OR OLD.name IS NOT NEW.name OR OLD.sort_order IS NOT NEW.sort_order OR OLD.public IS NOT NEW.public
+  OR OLD.note IS NOT NEW.note OR OLD.offline_grace_s IS NOT NEW.offline_grace_s OR OLD.traffic_reset_day IS NOT NEW.traffic_reset_day
+  OR OLD.created_at IS NOT NEW.created_at OR OLD.price IS NOT NEW.price OR OLD.currency IS NOT NEW.currency
+  OR OLD.billing_cycle IS NOT NEW.billing_cycle OR OLD.expires_on IS NOT NEW.expires_on OR OLD.auto_renew IS NOT NEW.auto_renew
+  OR OLD.last_source IS NOT NEW.last_source OR OLD.country IS NOT NEW.country OR OLD.country_ip IS NOT NEW.country_ip
+  OR OLD.country_pin IS NOT NEW.country_pin OR OLD.maintenance IS NOT NEW.maintenance OR OLD.public_remark IS NOT NEW.public_remark
+  OR OLD.traffic_quota_bytes IS NOT NEW.traffic_quota_bytes OR OLD.traffic_quota_mode IS NOT NEW.traffic_quota_mode
+  OR OLD.ipv4_pin IS NOT NEW.ipv4_pin OR OLD.ipv6_pin IS NOT NEW.ipv6_pin OR OLD.rented IS NOT NEW.rented
+  OR OLD.traffic_reset_minute IS NOT NEW.traffic_reset_minute OR OLD.billing_timezone IS NOT NEW.billing_timezone
+  OR OLD.extra_addresses IS NOT NEW.extra_addresses
+BEGIN UPDATE node_list_revision SET revision = revision + 1 WHERE id = 1; END`,
 }
 
 // v59：节点的计费锚定日号（billing_anchor_day，含义见 schema.go 的 ddlNode），只在配置层，迁移与配置快照共用。

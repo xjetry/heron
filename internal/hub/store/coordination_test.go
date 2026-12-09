@@ -131,6 +131,7 @@ func TestOfflineGenerationSnapshotRestore(t *testing.T) {
 								dropTCPRateColumns(t, db)
 							}
 							if path == config {
+								removeV60Config(t, db)
 								removeV59Config(t, db)
 								removeV58Config(t, db)
 								removeV57Config(t, db)

@@ -600,6 +600,11 @@ func migrateSnapshot(ctx context.Context, db *sql.DB, layer string, version int)
 					return fmt.Errorf("migrate config snapshot to 59: %w", err)
 				}
 			}
+		case 60:
+			// 与迁移 60 同源：附加地址一列只在配置层的 node 上；触发器不随快照（见 case 47）。
+			if layer == "config" {
+				statements = migrationV60Config
+			}
 		default:
 			return fmt.Errorf("%s snapshot schema_version=%d: no reviewed migration to %d", layer, version, next)
 		}
@@ -819,6 +824,9 @@ func validateSnapshot(ctx context.Context, tx *sql.Tx, layer string, tables []st
 		if err := validateSnapshotAddressPins(ctx, tx); err != nil {
 			return 0, err
 		}
+		if err := validateSnapshotExtraAddresses(ctx, tx); err != nil {
+			return 0, err
+		}
 		if err := validateSnapshotNodes(ctx, tx); err != nil {
 			return 0, err
 		}
@@ -1008,6 +1016,39 @@ func validateSnapshotAddressPins(ctx context.Context, tx *sql.Tx) error {
 			if err != nil {
 				return fmt.Errorf("config node %d %s: %w", id, []string{"ipv4_pin", "ipv6_pin"}[i], err)
 			}
+		}
+	}
+	return rows.Err()
+}
+
+// validateSnapshotExtraAddresses 让恢复进来的附加地址与写入口写出的一样：空串，或 canonicalExtraAddresses 放行的一组
+// 条目按 encodeExtraAddresses 编码的原文。快照里的值不经 UpdateNodeTasks，这里是它进库前唯一的检查；读侧
+// （scanNodes）读不出这一列时整张节点列表都读不出来。
+func validateSnapshotExtraAddresses(ctx context.Context, tx *sql.Tx) error {
+	rows, err := tx.QueryContext(ctx, "SELECT id,extra_addresses FROM config.node")
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
+		var text string
+		if err := rows.Scan(&id, &text); err != nil {
+			return err
+		}
+		list, err := decodeExtraAddresses(text)
+		if err == nil {
+			list, err = canonicalExtraAddresses(list)
+		}
+		var canonical string
+		if err == nil {
+			canonical, err = encodeExtraAddresses(list)
+		}
+		if err == nil && canonical != text {
+			err = fmt.Errorf("extra addresses %q are not in canonical form %q", text, canonical)
+		}
+		if err != nil {
+			return fmt.Errorf("config node %d extra_addresses: %w", id, err)
 		}
 	}
 	return rows.Err()

@@ -624,6 +624,18 @@ message Node {
   // 缺省——沿用 hub 的 --timezone（GetSettings.timezone），不是"不限时区"，也不是 UTC。服务商按 UTC 或别的时区结算时
   // 填它，周期边界与服务商的重置对齐。维护静默、流量报告的投递时刻与面板按日历切的时段仍按 hub 时区。
   string billing_timezone = 30;
+  // 附加地址：管理员手动录入的、这台机器的其它地址（如各线路的入口、另一条线路的 IPv6），每条带备注，按录入的顺序。
+  // 只是登记：不参与出口探测、出口地址的显示值（network）、国家查询与公开页，公开节点（PublicNode）没有这个字段。
+  // 存的是规范形，取值约束见 UpdateNodeRequest.extra_addresses。
+  repeated ExtraAddress extra_addresses = 31;
+}
+
+// 一条附加地址（Node.extra_addresses）。
+message ExtraAddress {
+  // IP 地址的规范形（IPv4 点分、IPv6 压缩形式），不带区域标识。
+  string address = 1;
+  // 备注：这条地址是什么（如线路与用途），空串表示没有。单行、至多 64 个 Unicode 码点、不含控制字符。
+  string note = 2;
 }
 
 // 出口地址的显示值，与 NetworkInfo 同字段号。
@@ -763,6 +775,12 @@ message UpdateNodeRequest {
   // IANA 时区名（如 UTC、Asia/Shanghai、America/New_York），Local 与 posix/、right/ 前缀的写法不接受；不合法返回
   // InvalidArgument 点名字段。改动让周期起点移动时当前周期用量按分钟桶重算，days_left 与到期告警随之按新时区的今天。
   string billing_timezone = 18;
+  // 附加地址，整体替换：不带与带空列表相同，都是清空（要保留就原样带回 Node.extra_addresses），顺序即显示顺序。
+  // 至多 16 条。address 去掉首尾空白后必须是 IPv4 或 IPv6 地址（如 203.0.113.7、2001:db8::7），不带区域标识
+  // （%eth0）、不是 IPv4 映射写法（::ffff:a.b.c.d）、不是未指定地址（0.0.0.0、::）；不要求是公网地址，私网与回环
+  // 也接受；存规范形，规范形相同的两条算重复。note 去掉首尾空白后单行、至多 64 个 Unicode 码点、不含控制字符，
+  // 可以为空。任一条不合法返回 InvalidArgument 并点名下标与字段，整次更新不写入。
+  repeated ExtraAddress extra_addresses = 19;
 }
 message UpdateNodeResponse {
   Node node = 1;

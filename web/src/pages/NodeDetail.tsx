@@ -12,7 +12,7 @@ import { DiskMounts } from "../components/DiskMounts";
 import { EventFeed, useAlertEvents } from "../components/EventFeed";
 import { ExecutionScope } from "../components/ExecutionScope";
 import { MetricCharts, ProbeTaskCharts, RangePicker, useHistory, type HistoryMethods } from "../components/History";
-import { NodeAddresses, addressText } from "../components/NodeAddresses";
+import { ExtraAddresses, NodeAddresses, addressText } from "../components/NodeAddresses";
 import { NodeInstallDrawer } from "../components/NodeInstallDrawer";
 import { NowGrid } from "../components/NowGrid";
 import { StatusBadge } from "../components/StatusBadge";
@@ -94,6 +94,8 @@ export function NodeDetail() {
         <TrafficCard nodeId={nodeId} data={traffic.data} />
       </>}
       {tab === "diagnostics" && (gate.ready && node ? <>
+        {/* 附加地址是管理员录入的，不依赖 agent 上报：已出租或从未上报的节点没有下面的主机信息，这一块照常显示。 */}
+        {node.extraAddresses.length > 0 && <dl className="card facts"><dt>附加地址</dt><dd><ExtraAddresses addresses={node.extraAddresses} /></dd></dl>}
         {node.facts && <dl className="card facts">
           {/* 来源地址是 hub 在上报上看到的对端，不是 agent 自报；只在管理端显示，公开页没有这个字段。 */}
           <dt>主机名</dt><dd>{node.facts.hostname}{node.lastSource && <span className="muted">（来源 {node.lastSource}）</span>}</dd>

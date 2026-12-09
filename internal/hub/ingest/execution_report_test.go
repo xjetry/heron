@@ -181,8 +181,8 @@ func TestRestoredOldFactsAreRequestedAgain(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// 撤回 v56–v59 在配置层新增的列，否则降到 v33 后重跑配置快照迁移会撞上已有的列。
-	if _, err := raw.Exec(`ALTER TABLE node DROP COLUMN billing_anchor_day;
+	// 撤回 v56–v60 在配置层新增的列，否则降到 v33 后重跑配置快照迁移会撞上已有的列。
+	if _, err := raw.Exec(`ALTER TABLE node DROP COLUMN extra_addresses; ALTER TABLE node DROP COLUMN billing_anchor_day;
 		ALTER TABLE alert_event DROP COLUMN value_unit;
 		ALTER TABLE node DROP COLUMN billing_timezone; ALTER TABLE node DROP COLUMN traffic_reset_minute;
 		ALTER TABLE operation DROP COLUMN principal; ALTER TABLE operation DROP COLUMN session_id;

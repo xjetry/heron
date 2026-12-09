@@ -195,6 +195,7 @@ func (s *Service) prepareChange(ctx context.Context, m *heronv1.ExecuteChangeReq
 			base.TrafficResetMinute, base.BillingTimezone = uint32(n.TrafficResetMinute), n.BillingTimezone
 			base.TrafficQuotaBytes, base.TrafficQuotaMode = n.TrafficQuotaBytes, enumFor(trafficQuotaModes, n.TrafficQuotaMode)
 			base.Ipv4Pin, base.Ipv6Pin = n.IPv4Pin, n.IPv6Pin
+			base.ExtraAddresses = extraAddressesProto(n.ExtraAddresses)
 			return mergeChange(q.UpdateNode, base, m.GetUpdateMask().GetPaths(), "id", "billing.days_left")
 		}
 	case *heronv1.ExecuteChangeRequest_RenewNodeBilling:

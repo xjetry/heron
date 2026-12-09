@@ -75,7 +75,12 @@ const ddlNode = `CREATE TABLE node (
   -- UpdateNodeTasks）在写入新到期日时设为所写日期的日号、到期日未变时保留原值、清空到期日时写 NULL；续期只推进
   -- expires_on、不改此列。取值由写入口与快照恢复预检（validateSnapshotNodes）裁决，库里不设 CHECK。
   -- 列序与迁移 59 的 ADD COLUMN 结果一致。
-  billing_anchor_day INTEGER
+  billing_anchor_day INTEGER,
+  -- 附加地址：管理员手动录入的、这台机器的其它地址（如各线路的入口），每条带备注。空串表示没有，否则是
+  -- [{"address":…,"note":…}] 的 JSON，按录入顺序。只是登记：不参与出口探测与显示值（Node.DisplayNetwork）、国家查询
+  -- 与公开页。取值由唯一的写者 UpdateNodeTasks 与快照恢复预检（validateSnapshotExtraAddresses）经同一个
+  -- canonicalExtraAddresses 裁决，库里不设 CHECK。列序与迁移 60 的 ADD COLUMN 结果一致。
+  extra_addresses TEXT NOT NULL DEFAULT ''
 )`
 
 const ddlNodeFacts = `CREATE TABLE node_facts (
@@ -254,6 +259,7 @@ var ddlNodeListRevisionTriggers = []string{
   OR OLD.traffic_quota_bytes IS NOT NEW.traffic_quota_bytes OR OLD.traffic_quota_mode IS NOT NEW.traffic_quota_mode
   OR OLD.ipv4_pin IS NOT NEW.ipv4_pin OR OLD.ipv6_pin IS NOT NEW.ipv6_pin OR OLD.rented IS NOT NEW.rented
   OR OLD.traffic_reset_minute IS NOT NEW.traffic_reset_minute OR OLD.billing_timezone IS NOT NEW.billing_timezone
+  OR OLD.extra_addresses IS NOT NEW.extra_addresses
 BEGIN ` + bumpNodeListRevision + ` END`,
 	`CREATE TRIGGER node_list_revision_facts_insert AFTER INSERT ON node_facts BEGIN ` + bumpNodeListRevision + ` END`,
 	`CREATE TRIGGER node_list_revision_facts_delete AFTER DELETE ON node_facts BEGIN ` + bumpNodeListRevision + ` END`,

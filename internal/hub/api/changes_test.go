@@ -1027,6 +1027,11 @@ func TestUpdateNodeChangeCoversEveryEditableField(t *testing.T) {
 		"rented":      {func(r *heronv1.UpdateNodeRequest) { r.Rented = false }, func(r *heronv1.UpdateNodeRequest) { r.Rented = true }},
 		"ipv4_pin":    {func(r *heronv1.UpdateNodeRequest) { r.Ipv4Pin = "8.8.8.8" }, func(r *heronv1.UpdateNodeRequest) { r.Ipv4Pin = "1.1.1.1" }},
 		"ipv6_pin":    {func(r *heronv1.UpdateNodeRequest) { r.Ipv6Pin = "2606:4700::1111" }, func(r *heronv1.UpdateNodeRequest) { r.Ipv6Pin = "2001:4860::8888" }},
+		"extra_addresses": {func(r *heronv1.UpdateNodeRequest) {
+			r.ExtraAddresses = []*heronv1.ExtraAddress{{Address: "203.0.113.7", Note: "first"}}
+		}, func(r *heronv1.UpdateNodeRequest) {
+			r.ExtraAddresses = []*heronv1.ExtraAddress{{Address: "203.0.113.7", Note: "second"}, {Address: "2001:db8::7"}}
+		}},
 	}
 	fields := (&heronv1.UpdateNodeRequest{}).ProtoReflect().Descriptor().Fields()
 	var names []string
