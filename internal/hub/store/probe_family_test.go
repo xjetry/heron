@@ -146,6 +146,7 @@ func TestProbeTaskFamilySurvivesConfigSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	removeV60Config(t, db)
 	removeV59Config(t, db)
 	removeV58Config(t, db)
 	removeV57Config(t, db)

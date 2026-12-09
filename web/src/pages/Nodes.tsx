@@ -11,7 +11,7 @@ import { Expiry } from "../components/Expiry";
 import { FacetFilters } from "../components/Facet";
 import { MixedCheckbox } from "../components/MixedCheckbox";
 import { Select } from "../components/Select";
-import { NodeAddresses } from "../components/NodeAddresses";
+import { ExtraAddresses, NodeAddresses } from "../components/NodeAddresses";
 import { NodeCountry } from "../components/NodeCountry";
 import { NodeCreateDrawer } from "../components/NodeCreateDrawer";
 import { NodeCredentialsDrawer } from "../components/NodeCredentialsDrawer";
@@ -344,7 +344,7 @@ function NodeRow({ node, live, boundAgentVersion, detailState, selection, orderC
         {node.note && <p className="node-note clip-text muted" title={node.note}>{node.note}</p>}
       </div>}
     </td>
-    <td data-column="addresses" data-label="IPv4 / IPv6"><NodeAddresses network={node.network} reported={node.facts?.network} /></td>
+    <td data-column="addresses" data-label="IPv4 / IPv6"><NodeAddresses network={node.network} reported={node.facts?.network} /><ExtraAddresses addresses={node.extraAddresses} /></td>
     <td data-column="status" data-label="状态">{status ? <StatusBadge status={status} /> : <span className="muted">状态未知</span>}</td>
     <td data-column="uptime" data-label="运行时长">{live?.metrics?.uptimeS !== undefined ? <span className="num cell-main">{duration(live.metrics.uptimeS)}</span> : <Missing />}</td>
     <td data-column="traffic" data-label="本周期" title={live?.traffic ? trafficBreakdownText(live.traffic) : undefined}>{live?.traffic ? <TwoLine main={trafficParts(live.traffic).amount} note={trafficParts(live.traffic).percent} mono /> : <Missing />}</td>

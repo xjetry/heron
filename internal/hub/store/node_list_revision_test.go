@@ -73,7 +73,7 @@ var nodeListColumns = map[string]map[string]bool{
 		"last_source": true, "country": true, "country_ip": true, "country_pin": true, "maintenance": true,
 		"public_remark": true, "traffic_quota_bytes": true, "traffic_quota_mode": true,
 		"ipv4_pin": true, "ipv6_pin": true, "rented": true, "traffic_reset_minute": true, "billing_timezone": true,
-		"billing_anchor_day": false,
+		"billing_anchor_day": false, "extra_addresses": true,
 	},
 	"node_facts": {
 		"node_id": true, "facts_hash": false, "hostname": true, "os": true, "kernel": true, "arch": true,

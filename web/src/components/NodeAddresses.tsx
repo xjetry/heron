@@ -1,4 +1,4 @@
-import { AddressSource, type NodeAddress, type NodeNetwork } from "../gen/heron/v1/admin_pb";
+import { AddressSource, type ExtraAddress, type NodeAddress, type NodeNetwork } from "../gen/heron/v1/admin_pb";
 import { AddressDetectionState, type AddressDetection, type NetworkInfo } from "../gen/heron/v1/types_pb";
 import { CopyableText } from "./CopyableText";
 import { dateTime } from "../lib/format";
@@ -47,4 +47,26 @@ export function NodeAddresses({ network, reported, detailed = false }: { network
     <Address family="IPv4" display={network?.ipv4} reported={reported?.ipv4} detailed={detailed} />
     <Address family="IPv6" display={network?.ipv6} reported={reported?.ipv6} detailed={detailed} />
   </div>;
+}
+
+// 附加地址是管理员手动录入的其它地址（如各线路的入口），只是登记：没有探测状态与来源，一行就是族、地址与备注。
+// 族按地址文本判定（hub 存的是规范形，带冒号的即 IPv6），与上面的出口行同一列对齐。
+export const extraAddressFamily = (address: string): string => address.includes(":") ? "IPv6" : "IPv4";
+
+export function ExtraAddresses({ addresses }: { addresses: readonly ExtraAddress[] | undefined }) {
+  if (!addresses || addresses.length === 0) return null;
+  return <ul className="node-addresses extra-addresses" aria-label="附加地址">
+    {addresses.map((entry) => {
+      const family = extraAddressFamily(entry.address);
+      const name = entry.note || `附加 ${family}`;
+      return <li key={entry.address} className="node-address">
+        <span className="address-family">{family}</span>
+        {/* 地址与备注同在一个可换行的容器里：一行放不下时备注整体落到地址下面，不去挤占地址的宽度。 */}
+        <div className="extra-address-body">
+          <CopyableText compact label={`${name} 地址`} value={entry.address} copyLabel={`复制 ${name} ${entry.address}`} />
+          {entry.note && <span className="address-note" title={entry.note}>{entry.note}</span>}
+        </div>
+      </li>;
+    })}
+  </ul>;
 }

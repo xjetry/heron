@@ -251,6 +251,7 @@ func TestEventValueUnitSurvivesConfigSnapshot(t *testing.T) {
 		t.Fatalf("restored units %v, want %v", got, want)
 	}
 	old := snapshot(t, func(db *sql.DB) {
+		removeV60Config(t, db)
 		removeV59Config(t, db)
 		removeV58Config(t, db)
 		if _, err := db.Exec("UPDATE snapshot_meta SET schema_version = 57"); err != nil {

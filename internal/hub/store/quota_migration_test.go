@@ -67,6 +67,7 @@ func TestTrafficQuotaSnapshotRestore(t *testing.T) {
 							t.Fatal(err)
 						}
 						if path == config {
+							removeV60Config(t, db)
 							removeV59Config(t, db)
 							removeV58Config(t, db)
 							removeV57Config(t, db)

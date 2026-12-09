@@ -3,13 +3,17 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"net/netip"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	heronv1 "github.com/xjetry/heron/gen/heron/v1"
 	"github.com/xjetry/heron/internal/hub/calendar"
+	"github.com/xjetry/heron/internal/hub/sanitize"
 	"github.com/xjetry/heron/internal/netaddr"
 	"github.com/xjetry/heron/internal/probelimit"
 )
@@ -87,6 +91,8 @@ type NodeEdit struct {
 	Rented bool
 	// IPv4Pin 与 IPv6Pin 是手填的出口地址，空串即未填。存储层自己裁决取值（UpdateNodeTasks），调用方不必先校验。
 	IPv4Pin, IPv6Pin string
+	// ExtraAddresses 整体替换节点的附加地址，空即清空。取值由 UpdateNodeTasks 裁决（canonicalExtraAddresses）。
+	ExtraAddresses []ExtraAddress
 	// Tags 整体替换节点的标签集合，空即清空。调用方已校验每个名字、按 TagFold 去重并限定个数；
 	// 重复的名字会撞 node_tag 的主键而让整次更新失败。
 	Tags []string
@@ -138,6 +144,8 @@ type Node struct {
 	Rented bool
 	// IPv4Pin 与 IPv6Pin 是管理员手填的出口地址（规范形），空串即未填；显示值见 DisplayNetwork。
 	IPv4Pin, IPv6Pin string
+	// ExtraAddresses 是管理员录入的附加地址（规范形），按录入顺序；没有时为 nil。只是登记，不进 DisplayNetwork。
+	ExtraAddresses []ExtraAddress
 	// Tags 是节点的标签名（先建的写法），按 TagFold 排序；没有标签时为 nil。
 	Tags []string
 }
@@ -399,6 +407,91 @@ func canonicalAddressPin(text string, ipv4 bool) (string, error) {
 	return address.String(), nil
 }
 
+// ExtraAddress 是一条附加地址：管理员手动录入的、这台机器的其它地址（如各线路的入口），带一行备注。它只是登记：
+// 不参与出口探测与出口地址的显示值（DisplayNetwork）、不参与国家查询，也不出现在公开页。
+type ExtraAddress struct {
+	Address string `json:"address"`
+	Note    string `json:"note"`
+}
+
+// 每个节点的附加地址条数与备注长度（Unicode 码点）的上限。
+const (
+	MaxExtraAddresses        = 16
+	MaxExtraAddressNoteRunes = 64
+)
+
+// ExtraAddressError 是附加地址不合法。文案点名协议字段（含下标）与期望取值，协议层原样作为 InvalidArgument 返回。
+type ExtraAddressError struct{ Detail string }
+
+func (e ExtraAddressError) Error() string { return e.Detail }
+
+func extraAddressError(format string, args ...any) error {
+	return ExtraAddressError{Detail: fmt.Sprintf(format, args...)}
+}
+
+// canonicalExtraAddresses 裁决一组附加地址并返回规范形，是 node.extra_addresses 取值唯一的判定，写入口
+// （UpdateNodeTasks）与快照恢复预检（validateSnapshotExtraAddresses）共用：
+//   - 至多 MaxExtraAddresses 条；
+//   - 地址是 IP 字面量，不带 zone、不是 IPv4 映射写法、不是未指定地址，取 String() 的规范形；规范形相同即重复。
+//     不要求公网：它不是出口地址的显示值，内网与回环地址同样是值得登记的事实；
+//   - 备注单行、不含控制字符、首尾没有空白、至多 MaxExtraAddressNoteRunes 个码点，可以为空。
+func canonicalExtraAddresses(list []ExtraAddress) ([]ExtraAddress, error) {
+	if len(list) > MaxExtraAddresses {
+		return nil, extraAddressError("extra_addresses: at most %d entries; got %d", MaxExtraAddresses, len(list))
+	}
+	if len(list) == 0 {
+		return nil, nil
+	}
+	out := make([]ExtraAddress, len(list))
+	seen := make(map[netip.Addr]int, len(list))
+	for i, e := range list {
+		address, err := netip.ParseAddr(e.Address)
+		if err != nil || address.Zone() != "" || address.Is4In6() || address.IsUnspecified() {
+			return nil, extraAddressError("extra_addresses[%d].address: must be an IPv4 or IPv6 address without a zone, e.g. 203.0.113.7 or 2001:db8::7; got %q", i, e.Address)
+		}
+		if first, dup := seen[address]; dup {
+			return nil, extraAddressError("extra_addresses[%d].address: duplicates extra_addresses[%d] (%s)", i, first, address)
+		}
+		seen[address] = i
+		if !utf8.ValidString(e.Note) || strings.ContainsFunc(e.Note, sanitize.IsControl) || strings.TrimSpace(e.Note) != e.Note {
+			return nil, extraAddressError("extra_addresses[%d].note: must be a single line without control characters or surrounding whitespace; got %q", i, e.Note)
+		}
+		if n := utf8.RuneCountInString(e.Note); n > MaxExtraAddressNoteRunes {
+			return nil, extraAddressError("extra_addresses[%d].note: must be at most %d characters; got %d", i, MaxExtraAddressNoteRunes, n)
+		}
+		out[i] = ExtraAddress{Address: address.String(), Note: e.Note}
+	}
+	return out, nil
+}
+
+// encodeExtraAddresses 是 node.extra_addresses 的落库形式：没有条目是空串，否则是 [{"address":…,"note":…}] 的 JSON。
+// 入参须是 canonicalExtraAddresses 的结果。
+func encodeExtraAddresses(list []ExtraAddress) (string, error) {
+	if len(list) == 0 {
+		return "", nil
+	}
+	text, err := json.Marshal(list)
+	return string(text), err
+}
+
+// decodeExtraAddresses 读回 node.extra_addresses。库里的值都由 encodeExtraAddresses 写出或经快照恢复预检放行，
+// 读不出来只可能是手工改库，按错误上报而不是当作没有。
+func decodeExtraAddresses(text string) ([]ExtraAddress, error) {
+	if text == "" {
+		return nil, nil
+	}
+	var list []ExtraAddress
+	dec := json.NewDecoder(strings.NewReader(text))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&list); err != nil {
+		return nil, err
+	}
+	if dec.More() {
+		return nil, errors.New("trailing data after the address list")
+	}
+	return list, nil
+}
+
 // NetworkDetections 读出每个节点的逐族探测开关（见 NetworkDetection），供 ingest 启动时建立内存态；之后的变化由
 // UpdateNode 提交后发布。没有手填的节点不在结果里：缺失与两族都探测相同。
 func (s *Store) NetworkDetections(ctx context.Context) (map[int64]*heronv1.NetworkDetection, error) {
@@ -423,10 +516,10 @@ func (s *Store) NetworkDetections(ctx context.Context) (map[int64]*heronv1.Netwo
 // node_facts。窗口函数在内层计算，先于外层 where 过滤——名次属于全部节点，where（标签交集、无标签、公开、
 // 监控范围）只筛行，不重排名次。
 const selectNodes = `SELECT n.id, n.name, n.public, n.note, n.sort_order, n.position, n.created_at, n.last_seen_at, n.traffic_reset_day, n.traffic_reset_minute, n.billing_timezone, n.offline_grace_s,
-	n.price, n.currency, n.billing_cycle, n.expires_on, n.billing_anchor_day, n.auto_renew, n.last_source, n.country, n.country_ip, n.country_pin, n.maintenance, n.public_remark, n.traffic_quota_bytes, n.traffic_quota_mode, n.ipv4_pin, n.ipv6_pin, n.rented,
+	n.price, n.currency, n.billing_cycle, n.expires_on, n.billing_anchor_day, n.auto_renew, n.last_source, n.country, n.country_ip, n.country_pin, n.maintenance, n.public_remark, n.traffic_quota_bytes, n.traffic_quota_mode, n.ipv4_pin, n.ipv6_pin, n.rented, n.extra_addresses,
 	f.hostname, f.os, f.kernel, f.arch, f.virtualization, f.cpu_model, f.cpu_cores, f.agent_version, f.icmp_available, f.updated_at, f.network, f.diagnostics, f.execution
 	FROM (SELECT id, name, public, note, sort_order, created_at, last_seen_at, traffic_reset_day, traffic_reset_minute, billing_timezone, offline_grace_s,
-		price, currency, billing_cycle, expires_on, billing_anchor_day, auto_renew, last_source, country, country_ip, country_pin, maintenance, public_remark, traffic_quota_bytes, traffic_quota_mode, ipv4_pin, ipv6_pin, rented,
+		price, currency, billing_cycle, expires_on, billing_anchor_day, auto_renew, last_source, country, country_ip, country_pin, maintenance, public_remark, traffic_quota_bytes, traffic_quota_mode, ipv4_pin, ipv6_pin, rented, extra_addresses,
 		ROW_NUMBER() OVER (ORDER BY sort_order, id) AS position FROM node) n
 	LEFT JOIN node_facts f ON f.node_id = n.id`
 
@@ -441,12 +534,17 @@ func scanNodes(rows *sql.Rows) ([]Node, error) {
 		var seen, grace, anchorDay sql.NullInt64
 		var hostname, os, kernel, arch, virt, cpuModel, agentVersion sql.NullString
 		var network, diagnostics, execution sql.NullString
+		var extra string
 		var cores, icmp, factsUpdated sql.NullInt64
 		b := &n.Billing
 		if err := rows.Scan(&n.ID, &n.Name, &n.Public, &n.Note, &n.SortOrder, &n.Position, &created, &seen, &n.TrafficResetDay, &n.TrafficResetMinute, &n.BillingTimezone, &grace,
-			&b.Price, &b.Currency, &b.Cycle, &b.ExpiresOn, &anchorDay, &b.AutoRenew, &n.LastSource, &n.Country, &n.CountryIP, &n.CountryPin, &n.Maintenance, &n.PublicRemark, &n.TrafficQuotaBytes, &n.TrafficQuotaMode, &n.IPv4Pin, &n.IPv6Pin, &n.Rented,
+			&b.Price, &b.Currency, &b.Cycle, &b.ExpiresOn, &anchorDay, &b.AutoRenew, &n.LastSource, &n.Country, &n.CountryIP, &n.CountryPin, &n.Maintenance, &n.PublicRemark, &n.TrafficQuotaBytes, &n.TrafficQuotaMode, &n.IPv4Pin, &n.IPv6Pin, &n.Rented, &extra,
 			&hostname, &os, &kernel, &arch, &virt, &cpuModel, &cores, &agentVersion, &icmp, &factsUpdated, &network, &diagnostics, &execution); err != nil {
 			return nil, err
+		}
+		var err error
+		if n.ExtraAddresses, err = decodeExtraAddresses(extra); err != nil {
+			return nil, fmt.Errorf("node %d extra_addresses: %w", n.ID, err)
 		}
 		n.CreatedAt = time.Unix(created, 0).UTC()
 		n.OfflineGraceS = int(grace.Int64)
@@ -604,7 +702,8 @@ type NodeUpdateResult struct {
 }
 
 // UpdateNodeTasks 在标签替换的同一事务内裁决任务上限、推进版本并读取新覆盖；注册表只发布这份已提交结果。
-// 手填出口地址在这里裁决（canonicalAddressPin）并以规范形写入，取值不合法返回 AddressPinError、什么都不写：节点的写入口
+// 手填出口地址在这里裁决（canonicalAddressPin）并以规范形写入，取值不合法返回 AddressPinError、什么都不写；附加地址同理
+// （canonicalExtraAddresses，不合法返回 ExtraAddressError）：节点的写入口
 // 只有这一个（UpdateNode 与 ExecuteChange 都经它），检查放在这里，任何调用方都绕不开。节点名同一处准入（checkShortName）：
 // 不是自身 CleanName 结果的名字（超长、全空白、未清洗）返回 NameError 或 UncleanNameError、一行都不改。rented 与
 // maintenance 的互斥同理（规则见 Node 类型注释，checkNodeFlags）：冲突返回 RentedConflictError，一行都不改。
@@ -638,6 +737,14 @@ func (s *Store) UpdateNodeTasks(ctx context.Context, id int64, e NodeEdit) (resu
 		if err != nil {
 			return err
 		}
+		extraList, err := canonicalExtraAddresses(e.ExtraAddresses)
+		if err != nil {
+			return err
+		}
+		extra, err := encodeExtraAddresses(extraList)
+		if err != nil {
+			return err
+		}
 		var old Billing
 		var oldAnchor sql.NullInt64
 		var oldQuota uint64
@@ -666,8 +773,8 @@ func (s *Store) UpdateNodeTasks(ctx context.Context, id int64, e NodeEdit) (resu
 		b := e.Billing
 		b.AnchorDay = anchorDay
 		if _, err := tx.Exec(`UPDATE node SET name = ?, public = ?, note = ?, traffic_reset_day = ?, traffic_reset_minute = ?, billing_timezone = ?, offline_grace_s = NULLIF(?, 0),
-			price = ?, currency = ?, billing_cycle = ?, expires_on = ?, billing_anchor_day = ?, auto_renew = ?, country_pin = ?, maintenance = ?, public_remark = ?, traffic_quota_bytes = ?, traffic_quota_mode = ?, ipv4_pin = ?, ipv6_pin = ?, rented = ? WHERE id = ?`,
-			e.Name, e.Public, e.Note, e.TrafficResetDay, e.TrafficResetMinute, e.BillingTimezone, e.OfflineGraceS, b.Price, b.Currency, b.Cycle, b.ExpiresOn, nullAnchorDay(b.AnchorDay), b.AutoRenew, e.CountryPin, e.Maintenance, e.PublicRemark, e.TrafficQuotaBytes, e.TrafficQuotaMode, v4, v6, e.Rented, id); err != nil {
+			price = ?, currency = ?, billing_cycle = ?, expires_on = ?, billing_anchor_day = ?, auto_renew = ?, country_pin = ?, maintenance = ?, public_remark = ?, traffic_quota_bytes = ?, traffic_quota_mode = ?, ipv4_pin = ?, ipv6_pin = ?, rented = ?, extra_addresses = ? WHERE id = ?`,
+			e.Name, e.Public, e.Note, e.TrafficResetDay, e.TrafficResetMinute, e.BillingTimezone, e.OfflineGraceS, b.Price, b.Currency, b.Cycle, b.ExpiresOn, nullAnchorDay(b.AnchorDay), b.AutoRenew, e.CountryPin, e.Maintenance, e.PublicRemark, e.TrafficQuotaBytes, e.TrafficQuotaMode, v4, v6, e.Rented, extra, id); err != nil {
 			return err
 		}
 		if err := setNodeTags(tx, id, e.Tags); err != nil {

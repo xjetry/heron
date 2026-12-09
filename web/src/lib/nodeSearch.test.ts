@@ -19,6 +19,10 @@ describe("filterNodes", () => {
     expect(filterNodes([...nodes, pinned], "9.9.9")).toEqual([pinned]);
     expect(filterNodes([...nodes, pinned], "4.4.4")).toEqual([]);
   });
+  it.each(["203.0.113", "2001:db8", "电信"])("附加地址的地址与备注 %s 可搜", (search) => {
+    const listed = { name: "relay", extraAddresses: [{ address: "203.0.113.7", note: "电信入口" }, { address: "2001:db8::7", note: "" }] };
+    expect(filterNodes([...nodes, listed], search)).toEqual([listed]);
+  });
   it.each([
     ["名称", "aLpHa", [nodes[0]]],
     ["备注", "r-bEtA", [nodes[1]]],

@@ -139,6 +139,7 @@ func TestTrafficOldSnapshotRestoresBaseline(t *testing.T) {
 			t.Fatal(err)
 		}
 		if layer == "config" {
+			removeV60Config(t, db)
 			removeV59Config(t, db)
 			removeV58Config(t, db)
 			removeV57Config(t, db)

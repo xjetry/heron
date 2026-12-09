@@ -132,6 +132,49 @@ describe("Nodes", () => {
     await waitFor(() => expect(updateNode).toHaveBeenLastCalledWith(expect.objectContaining({ id: 1n, ipv4Pin: "1.1.1.1", ipv6Pin: "" }), expect.anything()));
   });
 
+  // 附加地址只是登记：列表按录入顺序逐条显示族、地址与备注，地址可单独复制；搜索能按地址或备注命中。
+  it("列表显示附加地址并可按地址或备注搜索", async () => {
+    renderNodes({ listNodes: async () => ({ nodes: [{ ...two[0], extraAddresses: [{ address: "203.0.113.7", note: "电信入口" }, { address: "2001:db8::7", note: "" }] }, two[1]] }) });
+    const row = within((await screen.findByRole("link", { name: "a（#1）" })).closest("tr")!);
+    const items = within(row.getByRole("list", { name: "附加地址" })).getAllByRole("listitem");
+    expect(items.map((item) => item.textContent)).toEqual(["IPv4203.0.113.7电信入口", "IPv62001:db8::7"]);
+    expect(row.getByRole("button", { name: "复制 电信入口 203.0.113.7" })).toBeInTheDocument();
+    expect(row.getByRole("button", { name: "复制 附加 IPv6 2001:db8::7" })).toBeInTheDocument();
+    expect(within(screen.getByRole("link", { name: "b（#2）" }).closest("tr")!).queryByRole("list", { name: "附加地址" })).toBeNull();
+    for (const search of ["电信", "2001:db8"]) {
+      fireEvent.change(screen.getByLabelText("搜索节点"), { target: { value: search } });
+      await waitFor(() => expect(screen.queryByRole("link", { name: "b（#2）" })).toBeNull());
+      expect(screen.getByRole("link", { name: "a（#1）" })).toBeInTheDocument();
+    }
+  });
+
+  // UpdateNode 整体替换：没碰过的附加地址原样带回；新增、改备注、移除后提交的就是表单里的那几行，去掉首尾空白，
+  // 整行留空的不提交；只有备注没有地址时不能保存。
+  it("附加地址随保存往返，可增删改", async () => {
+    const updateNode = vi.fn(async () => ({}));
+    renderNodes({ listNodes: async () => ({ nodes: [{ ...two[0], extraAddresses: [{ address: "203.0.113.7", note: "电信入口" }, { address: "203.0.113.8", note: "" }] }] }), updateNode });
+    await screen.findByRole("link", { name: "a（#1）" });
+    openRowAction("a（#1）", "编辑");
+    expect(screen.getByLabelText("附加地址 1 a（#1）")).toHaveValue("203.0.113.7");
+    expect(screen.getByLabelText("附加地址 1 备注 a（#1）")).toHaveValue("电信入口");
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    await waitFor(() => expect(updateNode).toHaveBeenLastCalledWith(expect.objectContaining({ id: 1n, extraAddresses: [expect.objectContaining({ address: "203.0.113.7", note: "电信入口" }), expect.objectContaining({ address: "203.0.113.8", note: "" })] }), expect.anything()));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    openRowAction("a（#1）", "编辑");
+    fireEvent.click(screen.getByRole("button", { name: "移除附加地址 1 a（#1）" }));
+    expect(screen.getByLabelText("附加地址 1 a（#1）")).toHaveValue("203.0.113.8");
+    fireEvent.change(screen.getByLabelText("附加地址 1 备注 a（#1）"), { target: { value: " 火山入口 " } });
+    fireEvent.click(screen.getByRole("button", { name: "添加附加地址 a（#1）" }));
+    fireEvent.click(screen.getByRole("button", { name: "添加附加地址 a（#1）" }));
+    fireEvent.change(screen.getByLabelText("附加地址 2 备注 a（#1）"), { target: { value: "联通 v6" } });
+    expect(screen.getByRole("alert")).toHaveTextContent("请填写地址，或清空这一行的备注。");
+    expect(screen.getByRole("button", { name: "保存" })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("附加地址 2 a（#1）"), { target: { value: " 2001:db8::7 " } });
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    await waitFor(() => expect(updateNode).toHaveBeenLastCalledWith(expect.objectContaining({ id: 1n, extraAddresses: [expect.objectContaining({ address: "203.0.113.8", note: "火山入口" }), expect.objectContaining({ address: "2001:db8::7", note: "联通 v6" })] }), expect.anything()));
+  });
+
   it("打开单一弹窗后不能切换节点，取消与 Escape 关闭时不提交", async () => {
     const updateNode = vi.fn(async () => ({}));
     renderNodes({ listNodes: async () => ({ nodes: two }), updateNode });

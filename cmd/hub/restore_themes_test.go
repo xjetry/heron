@@ -73,6 +73,7 @@ func TestRestoreThemesSnapshotDigest(t *testing.T) {
 func themeRestoreFixture(t *testing.T) (string, string) {
 	t.Helper()
 	config, _ := restoreSnapshots(t)
+	removeV60Config(t, restoreDB(t, config))
 	removeV59Config(t, restoreDB(t, config))
 	removeV58Config(t, restoreDB(t, config))
 	removeV57Config(t, restoreDB(t, config))

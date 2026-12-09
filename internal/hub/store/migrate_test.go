@@ -140,6 +140,7 @@ var frozenSchemas = map[int][]string{
 	57: schemaV57,
 	58: schemaV58,
 	59: schemaV59,
+	60: schemaV60,
 }
 
 func frozenSchema(t *testing.T, version int) []string {

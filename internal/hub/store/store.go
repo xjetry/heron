@@ -466,7 +466,7 @@ func (s *Store) writeAsync(fn func(*sql.Tx) error, done func(error)) {
 	}
 }
 
-const schemaVersion = 59
+const schemaVersion = 60
 
 type schemaAction int
 

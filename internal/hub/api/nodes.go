@@ -117,6 +117,30 @@ func nodeNetworkProto(display [2]store.DisplayAddress) *heronv1.NodeNetwork {
 	return &heronv1.NodeNetwork{Ipv4: families[0], Ipv6: families[1]}
 }
 
+func extraAddressesProto(list []store.ExtraAddress) []*heronv1.ExtraAddress {
+	if len(list) == 0 {
+		return nil
+	}
+	out := make([]*heronv1.ExtraAddress, len(list))
+	for i, e := range list {
+		out[i] = &heronv1.ExtraAddress{Address: e.Address, Note: e.Note}
+	}
+	return out
+}
+
+// extraAddressesOf 把请求里的附加地址交给 store：只去掉地址与备注的首尾空白（表单与手写调用常带进来），取值的裁决
+// 全部在 store 的 canonicalExtraAddresses。
+func extraAddressesOf(list []*heronv1.ExtraAddress) []store.ExtraAddress {
+	if len(list) == 0 {
+		return nil
+	}
+	out := make([]store.ExtraAddress, len(list))
+	for i, e := range list {
+		out[i] = store.ExtraAddress{Address: strings.TrimSpace(e.GetAddress()), Note: strings.TrimSpace(e.GetNote())}
+	}
+	return out
+}
+
 // addressPinInvalid 给出手填出口地址被拒时的字段路径与期望取值；判定本身只在 store（UpdateNodeTasks）。示例取真实的
 // 公网地址：文档段（203.0.113.0/24、2001:db8::/32）不是公网地址，写进示例会被同一个判定拒绝。
 func addressPinInvalid(e store.AddressPinError) error {
@@ -132,7 +156,7 @@ func nodeProto(n store.Node, now time.Time, hub *time.Location) *heronv1.Node {
 		TrafficResetMinute: uint32(n.TrafficResetMinute), BillingTimezone: n.BillingTimezone,
 		Billing: billingProto(n.Billing, alert.NodeToday(now, n, hub)), LastSource: n.LastSource, CountryIp: n.CountryIP, CountryPin: n.CountryPin, CountryLookup: n.Country, Tags: n.Tags, Maintenance: n.Maintenance, Rented: n.Rented,
 		TrafficQuotaBytes: n.TrafficQuotaBytes, TrafficQuotaMode: enumFor(trafficQuotaModes, n.TrafficQuotaMode),
-		Ipv4Pin: n.IPv4Pin, Ipv6Pin: n.IPv6Pin, Network: nodeNetworkProto(n.DisplayNetwork())}
+		Ipv4Pin: n.IPv4Pin, Ipv6Pin: n.IPv6Pin, Network: nodeNetworkProto(n.DisplayNetwork()), ExtraAddresses: extraAddressesProto(n.ExtraAddresses)}
 	country, source := n.DisplayCountry()
 	out.Country, out.CountrySource = country, countrySources[source]
 	if !n.LastSeenAt.IsZero() {
@@ -298,7 +322,7 @@ func (s *Service) UpdateNode(ctx context.Context, req *connect.Request[heronv1.U
 	}
 	edit := store.NodeEdit{Name: name, Public: req.Msg.GetPublic(), Note: note, PublicRemark: remark, TrafficResetDay: day,
 		TrafficResetMinute: int(req.Msg.GetTrafficResetMinute()), BillingTimezone: req.Msg.GetBillingTimezone(), TrafficQuotaBytes: quota, TrafficQuotaMode: mode, OfflineGraceS: int(grace), Billing: billing, CountryPin: pin, Maintenance: req.Msg.GetMaintenance(), Rented: req.Msg.GetRented(), Tags: tags,
-		IPv4Pin: req.Msg.GetIpv4Pin(), IPv6Pin: req.Msg.GetIpv6Pin()}
+		IPv4Pin: req.Msg.GetIpv4Pin(), IPv6Pin: req.Msg.GetIpv6Pin(), ExtraAddresses: extraAddressesOf(req.Msg.GetExtraAddresses())}
 	err = s.nodes.Update(ctx, req.Msg.GetId(), edit)
 	if errors.Is(err, store.ErrNotFound) {
 		return nil, notFound(req.Msg.GetId())
@@ -306,6 +330,10 @@ func (s *Service) UpdateNode(ctx context.Context, req *connect.Request[heronv1.U
 	var pinErr store.AddressPinError
 	if errors.As(err, &pinErr) {
 		return nil, addressPinInvalid(pinErr)
+	}
+	var extraErr store.ExtraAddressError
+	if errors.As(err, &extraErr) {
+		return nil, connect.NewError(connect.CodeInvalidArgument, extraErr)
 	}
 	var dayErr store.TrafficResetDayError
 	if errors.As(err, &dayErr) {

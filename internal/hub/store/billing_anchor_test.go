@@ -269,6 +269,7 @@ func TestRestoreBillingAnchorDayValidationAndMigration(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		removeV60Config(t, db)
 		removeV59Config(t, db)
 		if _, err := db.Exec("UPDATE snapshot_meta SET schema_version = 58"); err != nil {
 			t.Fatal(err)
